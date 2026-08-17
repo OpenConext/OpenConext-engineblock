@@ -28,6 +28,7 @@ use OpenConext\EngineBlock\Metadata\MetadataRepository\Visitor\VisitorInterface;
 use OpenConext\EngineBlock\Metadata\Organization;
 use OpenConext\EngineBlock\Metadata\Service;
 use OpenConext\EngineBlock\Metadata\X509\X509Certificate;
+use OpenConext\EngineBlockBundle\Doctrine\Type\CertificateArrayType;
 use OpenConext\EngineBlockBundle\Doctrine\Type\SerializedArrayType;
 use OpenConext\EngineBlockBundle\Doctrine\Type\SerializedObjectType;
 use RuntimeException;
@@ -51,15 +52,16 @@ use SAML2\Constants;
 #[ORM\InheritanceType('SINGLE_TABLE')]
 #[ORM\DiscriminatorColumn(name: 'type', type: 'string')]
 #[ORM\DiscriminatorMap(['sp' => ServiceProvider::class, 'idp' => IdentityProvider::class])]
-#[ORM\Table(name: 'sso_provider_roles_eb5')]
+#[ORM\Table(name: 'sso_provider_roles_eb6')]
 #[ORM\Index(name: 'idx_sso_provider_roles_type', columns: ['type'])]
 #[ORM\Index(name: 'idx_sso_provider_roles_entity_id', columns: ['entity_id'])]
 #[ORM\UniqueConstraint(name: 'idx_sso_provider_roles_entity_id_type', columns: ['type', 'entity_id'])]
 abstract class AbstractRole
 {
-    const WORKFLOW_STATE_PROD = 'prodaccepted';
-    const WORKFLOW_STATE_TEST = 'testaccepted';
-    const WORKFLOW_STATE_DEFAULT = self::WORKFLOW_STATE_PROD;
+    const string TABLE_NAME = 'sso_provider_roles_eb6';
+    const string WORKFLOW_STATE_PROD = 'prodaccepted';
+    const string WORKFLOW_STATE_TEST = 'testaccepted';
+    const string WORKFLOW_STATE_DEFAULT = self::WORKFLOW_STATE_PROD;
 
     /**
      * @var int
@@ -184,7 +186,7 @@ abstract class AbstractRole
     /**
      * @var X509Certificate[]
      */
-    #[ORM\Column(name: 'certificates', type: SerializedArrayType::NAME, length: 65535)]
+    #[ORM\Column(name: 'certificates', type: CertificateArrayType::NAME, length: 65535)]
     public $certificates = array();
 
     /**
