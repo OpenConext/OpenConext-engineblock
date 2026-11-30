@@ -154,7 +154,8 @@ class ServiceProviderEb5 extends AbstractRoleEb5
         ?bool $stepupAllowNoToken = null,
         ?string $stepupRequireLoa = null,
         bool $stepupForceAuthn = false,
-        bool $collabEnabled = false
+        bool $collabEnabled = false,
+        bool $wayfRememberChoice = false
     ) {
         if (is_null($mdui)) {
             $mdui = Mdui::emptyMdui();
@@ -213,7 +214,8 @@ class ServiceProviderEb5 extends AbstractRoleEb5
             $additionalLogging,
             $signatureMethod,
             $stepupForceAuthn,
-            $collabEnabled
+            $collabEnabled,
+            $wayfRememberChoice
         );
     }
 

@@ -21,6 +21,7 @@ namespace OpenConext\EngineBlockBundle\Tests;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Exception;
 use OpenConext\EngineBlock\Metadata\Entity\AbstractRole;
+use OpenConext\EngineBlock\Metadata\Entity\AbstractRoleEb5;
 use OpenConext\EngineBlock\Metadata\Entity\IdentityProvider;
 use OpenConext\EngineBlock\Metadata\Entity\ServiceProvider;
 use OpenConext\EngineBlock\Metadata\StepupConnections;
@@ -473,6 +474,11 @@ class ConnectionsControllerTest extends FunctionalWebTestCase
         assert($queryBuilder instanceof QueryBuilder);
         $queryBuilder
             ->delete(AbstractRole::TABLE_NAME)
+            ->executeStatement();
+
+        // TODO: Remove this code after sso_provider_roles_eb5 has been phased out
+        $queryBuilder
+            ->delete(AbstractRoleEb5::TABLE_NAME)
             ->executeStatement();
     }
 

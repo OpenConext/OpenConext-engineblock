@@ -194,6 +194,14 @@ class PushMetadataAssemblerTest extends TestCase
                 $roles[0]->getCoins()->{$parameter}(),
                 "Invalid coin conversion for {$roleType}:{$coinName}($type) expected '{$assertion[1]}' but encountered '{$roles[0]->getCoins()->{$parameter}()}'"
             );
+
+            // TODO: Remove this assertion after sso_provider_roles_eb5 has been phased out
+            $rolesEb5 = $this->assembler->assembleEb5($input);
+            $this->assertEquals(
+                json_decode($roles[0]->getCoins()->toJson(), true),
+                json_decode($rolesEb5[0]->getCoins()->toJson(), true),
+                "Coins written to sso_provider_roles_eb5 differ from sso_provider_roles_eb6 for {$roleType}:{$coinName}($type)"
+            );
         }
     }
 

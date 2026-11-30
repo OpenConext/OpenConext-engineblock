@@ -811,6 +811,10 @@ class PushMetadataAssembler implements MetadataAssemblerInterface
         $properties += $this->setPathFromObjectBool([$connection, 'metadata:coin:transparant_issuer'], 'isTransparentIssuer');
         $properties += $this->setPathFromObjectBool([$connection, 'metadata:coin:trusted_proxy'], 'isTrustedProxy');
         $properties += $this->setPathFromObjectBool([$connection, 'metadata:coin:display_unconnected_idps_wayf'], 'displayUnconnectedIdpsWayf');
+        $properties += $this->setPathFromConnectionStrictBool(
+            [$connection, 'metadata:coin:wayf_remember_choice'],
+            'wayfRememberChoice'
+        );
 
         $properties += $this->assembleIsConsentRequired($connection);
 
@@ -843,7 +847,6 @@ class PushMetadataAssembler implements MetadataAssemblerInterface
         $properties = $this->assembleCommon($connection);
 
         $properties += $this->assembleSingleSignOnServices($connection);
-        $properties += $this->setPathFromObjectString(array($connection, 'metadata:coin:guest_qualifier'), 'guestQualifier');
         $properties += $this->setPathFromObjectString(array($connection, 'metadata:coin:schachomeorganization'), 'schacHomeOrganization');
         $properties += $this->assembleConsentSettings($connection);
         $properties += $this->setPathFromObjectBool(array($connection, 'metadata:coin:hidden'), 'hidden');
