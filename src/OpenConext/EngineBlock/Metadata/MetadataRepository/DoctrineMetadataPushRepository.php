@@ -99,11 +99,11 @@ class DoctrineMetadataPushRepository
      */
     public function synchronize(array $roles, array $rolesEb5): SynchronizationResult
     {
-        // TODO: Remove this code after sso_provider_roles_eb5 has been phased out
-        $this->synchronizeOldTable($rolesEb5);
-
         $result = new SynchronizationResult();
-        $this->connection->transactional(function () use ($roles, $result): void {
+        $this->connection->transactional(function () use ($roles, $rolesEb5, $result): void {
+            // TODO: Remove this code after sso_provider_roles_eb5 has been phased out
+            $this->synchronizeOldTable($rolesEb5);
+
             $idpsToBeRemoved = $this->findAllRoleEntityIds($this->idpMetadata);
             $spsToBeRemoved = $this->findAllRoleEntityIds($this->spMetadata);
 
