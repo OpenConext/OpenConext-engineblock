@@ -20,6 +20,8 @@ namespace OpenConext\EngineBlockBundle\Tests;
 
 use Doctrine\DBAL\Query\QueryBuilder;
 use Exception;
+use OpenConext\EngineBlock\Metadata\Entity\AbstractRole;
+use OpenConext\EngineBlock\Metadata\Entity\AbstractRoleEb5;
 use OpenConext\EngineBlock\Metadata\Entity\IdentityProvider;
 use OpenConext\EngineBlock\Metadata\Entity\ServiceProvider;
 use OpenConext\EngineBlock\Metadata\StepupConnections;
@@ -190,6 +192,11 @@ class ConnectionsControllerTest extends FunctionalWebTestCase
             }
 
             $this->assertEmpty($metadata);
+
+            // TODO: Remove this code after sso_provider_roles_eb5 has been phased out
+            $expectedEntityIds = array_column($step, 'entityId');
+            sort($expectedEntityIds);
+            $this->assertSame($expectedEntityIds, $this->getStoredEb5EntityIds());
         }
     }
 
@@ -471,7 +478,12 @@ class ConnectionsControllerTest extends FunctionalWebTestCase
         $queryBuilder = self::getContainer()->get('doctrine')->getConnection()->createQueryBuilder();
         assert($queryBuilder instanceof QueryBuilder);
         $queryBuilder
-            ->delete('sso_provider_roles_eb5')
+            ->delete(AbstractRole::TABLE_NAME)
+            ->executeStatement();
+
+        // TODO: Remove this code after sso_provider_roles_eb5 has been phased out
+        $queryBuilder
+            ->delete(AbstractRoleEb5::TABLE_NAME)
             ->executeStatement();
     }
 
@@ -497,6 +509,18 @@ class ConnectionsControllerTest extends FunctionalWebTestCase
         }
 
         return $results;
+    }
+
+    private function getStoredEb5EntityIds(): array
+    {
+        $entityIds = self::getContainer()->get('doctrine')->getConnection()->createQueryBuilder()
+            ->select('entity_id')
+            ->from(AbstractRoleEb5::TABLE_NAME)
+            ->orderBy('entity_id')
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        return $entityIds;
     }
 
     private function createJsonData($connections)
