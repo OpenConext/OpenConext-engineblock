@@ -692,7 +692,7 @@ class PushMetadataAssembler implements MetadataAssemblerInterface
         foreach ($connections as $connection) {
             $role = $this->assembleConnectionEb5($connection);
 
-            if ($role instanceof ServiceProvider) {
+            if ($role instanceof ServiceProviderEb5) {
                 if (isset($connection->allowed_connections)) {
                     $spAllowedEntityIds[$role->entityId] = array_map(
                         function ($allowedConnection) {
@@ -707,7 +707,7 @@ class PushMetadataAssembler implements MetadataAssemblerInterface
                 }
             }
 
-            if ($role instanceof IdentityProvider) {
+            if ($role instanceof IdentityProviderEb5) {
                 $allIdpEntityIds[] = $role->entityId;
 
                 if (isset($connection->allowed_connections)) {
@@ -729,7 +729,7 @@ class PushMetadataAssembler implements MetadataAssemblerInterface
 
         // For all service providers
         foreach ($roles as $role) {
-            if (!$role instanceof ServiceProvider) {
+            if (!$role instanceof ServiceProviderEb5) {
                 continue;
             }
 
