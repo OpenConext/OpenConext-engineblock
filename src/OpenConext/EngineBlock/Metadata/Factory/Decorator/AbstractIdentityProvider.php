@@ -188,10 +188,7 @@ abstract class AbstractIdentityProvider implements IdentityProviderEntityInterfa
         return $this->entity->isRequestsMustBeSigned();
     }
 
-    /**
-     * @return string
-     */
-    public function getManipulation(): string
+    public function getManipulation(): ?string
     {
         return $this->entity->getManipulation();
     }
