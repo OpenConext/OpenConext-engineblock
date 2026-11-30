@@ -192,6 +192,11 @@ class ConnectionsControllerTest extends FunctionalWebTestCase
             }
 
             $this->assertEmpty($metadata);
+
+            // TODO: Remove this code after sso_provider_roles_eb5 has been phased out
+            $expectedEntityIds = array_column($step, 'entityId');
+            sort($expectedEntityIds);
+            $this->assertSame($expectedEntityIds, $this->getStoredEb5EntityIds());
         }
     }
 
@@ -504,6 +509,18 @@ class ConnectionsControllerTest extends FunctionalWebTestCase
         }
 
         return $results;
+    }
+
+    private function getStoredEb5EntityIds(): array
+    {
+        $entityIds = self::getContainer()->get('doctrine')->getConnection()->createQueryBuilder()
+            ->select('entity_id')
+            ->from(AbstractRoleEb5::TABLE_NAME)
+            ->orderBy('entity_id')
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        return $entityIds;
     }
 
     private function createJsonData($connections)

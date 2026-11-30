@@ -363,12 +363,12 @@ class DoctrineMetadataPushRepository
             }
 
             if ($idpsToBeRemoved) {
-                $this->deleteRolesByIds(array_values($idpsToBeRemoved), $this->idpMetadataDeprecated);
+                $this->deleteRolesByIds(array_keys($idpsToBeRemoved), $this->idpMetadataDeprecated);
                 $result->removedIdentityProviders = array_values($idpsToBeRemoved);
             }
 
             if ($spsToBeRemoved) {
-                $this->deleteRolesByIds(array_values($spsToBeRemoved), $this->spMetadataDeprecated);
+                $this->deleteRolesByIds(array_keys($spsToBeRemoved), $this->spMetadataDeprecated);
                 $result->removedServiceProviders = array_values($spsToBeRemoved);
             }
         });
