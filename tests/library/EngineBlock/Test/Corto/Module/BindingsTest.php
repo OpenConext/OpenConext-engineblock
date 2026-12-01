@@ -25,12 +25,15 @@ use OpenConext\EngineBlock\Request\CurrentCorrelationId;
 use OpenConext\EngineBlock\Service\CookieService;
 use OpenConext\EngineBlock\Service\FeedbackInfoCollectorInterface;
 use OpenConext\EngineBlock\Service\FeedbackStateHelperInterface;
+use OpenConext\EngineBlock\Service\MfaHelperInterface;
 use OpenConext\EngineBlock\Service\TimeProvider\TimeProvider;
 use OpenConext\EngineBlock\Service\Wayf\RememberedIdpCookie;
 use OpenConext\EngineBlockBridge\Logger\LoginLogger;
 use OpenConext\EngineBlockBundle\Bridge\DiContainerRuntime;
+use OpenConext\EngineBlockBundle\Configuration\FeatureConfiguration;
 use OpenConext\EngineBlockBundle\Service\WayfRenderer;
 use PHPUnit\Framework\TestCase;
+use RobRichards\XMLSecLibs\XMLSecurityKey;
 use SAML2\Assertion;
 use SAML2\Assertion\Validation\ConstraintValidator\NotBefore;
 use SAML2\Assertion\Validation\ConstraintValidator\NotOnOrAfter;
@@ -38,6 +41,7 @@ use SAML2\Assertion\Validation\Result;
 use SAML2\AuthnRequest;
 use SAML2\Constants;
 use SAML2\Response;
+use SAML2\XML\saml\Issuer;
 
 /**
  * @todo test all other functionalities of Bindings, currently tests a small part of redirection
@@ -56,8 +60,17 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
      */
     private $proxyServer;
 
+    private $originalDiContainer;
+
+    private $originalServer;
+
+    private $originalPost;
+
     public function setUp(): void
     {
+        $this->originalDiContainer = EngineBlock_ApplicationSingleton::getInstance()->getDiContainer();
+        $this->originalServer = $_SERVER;
+        $this->originalPost = $_POST;
         $this->proxyServer = Phake::mock('EngineBlock_Corto_ProxyServer');
         Phake::when($this->proxyServer)->getSigningCertificates(false)->thenReturn(
             new EngineBlock_X509_KeyPair(
@@ -70,6 +83,13 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->installRuntime($this->createStub(Twig\Environment::class));
 
         $this->bindings = new EngineBlock_Corto_Module_Bindings($this->proxyServer);
+    }
+
+    public function tearDown(): void
+    {
+        $this->setDiContainer($this->originalDiContainer);
+        $_SERVER = $this->originalServer;
+        $_POST = $this->originalPost;
     }
 
     public function testResponseRedirectIsNotSupported()
@@ -356,6 +376,141 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $logger->shouldNotReceive('notice');
 
         $this->checkIssueInstant(time(), 'SP', 'https://sp.example.edu');
+    }
+
+    public function testNoPassiveResponseIsRebuiltWithoutUntrustedContent()
+    {
+        $received = $this->createForgedErrorResponse(Constants::STATUS_RESPONDER, Constants::STATUS_NO_PASSIVE, 'No passive');
+
+        $response = $this->receiveForgedResponse($received, false);
+
+        $this->assertRebuiltWithoutUntrustedContent($received, $response);
+        $this->assertFalse($response->isTransparentErrorResponse());
+    }
+
+    public function testTransparentMfaErrorResponseIsRebuiltWithoutUntrustedContent()
+    {
+        $received = $this->createForgedErrorResponse(Constants::STATUS_RESPONDER, Constants::STATUS_AUTHN_FAILED, 'Failed');
+
+        $response = $this->receiveForgedResponse($received, true);
+
+        $this->assertRebuiltWithoutUntrustedContent($received, $response);
+        $this->assertTrue($response->isTransparentErrorResponse());
+    }
+
+    public function testErrorStatusExceptionCarriesRebuiltResponseWithoutUntrustedContent()
+    {
+        $received = $this->createForgedErrorResponse(
+            Constants::STATUS_RESPONDER,
+            Constants::STATUS_AUTHN_FAILED,
+            'Authentication cancelled by user'
+        );
+
+        try {
+            $this->receiveForgedResponse($received, false);
+            $this->fail('Expected an EngineBlock_Corto_Exception_ReceivedErrorStatusCode');
+        } catch (EngineBlock_Corto_Exception_ReceivedErrorStatusCode $exception) {
+            $this->assertSame('Responder/AuthnFailed', $exception->getFeedbackStatusCode());
+            $this->assertSame('Authentication cancelled by user', $exception->getFeedbackStatusMessage());
+            $this->assertRebuiltWithoutUntrustedContent($received, $exception->getResponse());
+
+            // The feedback info is stored in the session, make sure no untrusted content survives that.
+            $stored = unserialize(serialize($exception->getFeedbackInfo()['AuthnFailedResponse']));
+            $this->assertRebuiltWithoutUntrustedContent($received, $stored);
+        }
+    }
+
+    private function assertRebuiltWithoutUntrustedContent(
+        Response $received,
+        EngineBlock_Saml2_ResponseAnnotationDecorator $response
+    ): void {
+        $this->assertSame([], $response->getAssertions());
+        $this->assertFalse($response->getSspMessage()->isMessageConstructedWithSignature());
+
+        $xml = $response->getSspMessage()->toUnsignedXML()->ownerDocument->saveXML();
+        $this->assertStringNotContainsString('Assertion', $xml);
+        $this->assertStringNotContainsString('Signature', $xml);
+        $this->assertStringNotContainsString('loa3', $xml);
+
+        $this->assertSame($received->getStatus(), $response->getStatus());
+        $this->assertSame($received->getInResponseTo(), $response->getInResponseTo());
+        $this->assertSame($received->getIssuer()->getValue(), $response->getIssuer()->getValue());
+        $this->assertSame($received->getId(), $response->getId());
+        $this->assertSame($received->getIssueInstant(), $response->getIssueInstant());
+        $this->assertSame($received->getDestination(), $response->getDestination());
+    }
+
+    private function createForgedErrorResponse(string $code, string $subCode, string $message): Response
+    {
+        $issuer = new Issuer();
+        $issuer->setValue('https://gateway.example.org/metadata');
+
+        $assertion = new Assertion();
+        $assertion->setIssuer($issuer);
+        $assertion->setAuthnContextClassRef('http://example.org/assurance/loa3');
+
+        $response = new Response();
+        $response->setId('_forged-response-id');
+        $response->setIssueInstant(time());
+        $response->setIssuer($issuer);
+        $response->setDestination('https://engine.example.org/authentication/stepup/consume-assertion');
+        $response->setInResponseTo('_stepup-request-id');
+        $response->setStatus(['Code' => $code, 'SubCode' => $subCode, 'Message' => $message]);
+        $response->setAssertions([$assertion]);
+
+        return $response;
+    }
+
+    private function receiveForgedResponse(Response $response, bool $isMfaTransparent)
+    {
+        $signingKey = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'private']);
+        $signingKey->loadKey(__DIR__ . '/test.pem.key', true);
+        $response->setSignatureKey($signingKey);
+
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['SAMLResponse' => base64_encode($response->toSignedXML()->ownerDocument->saveXML())];
+
+        $featureConfiguration = Phake::mock(FeatureConfiguration::class);
+        Phake::when($featureConfiguration)->isEnabled(Phake::anyParameters())->thenReturn(false);
+
+        $mfaHelper = Phake::mock(MfaHelperInterface::class);
+        Phake::when($mfaHelper)->isTransparent(Phake::anyParameters())->thenReturn($isMfaTransparent);
+
+        $diContainer = Phake::mock(EngineBlock_Application_DiContainer::class);
+        Phake::when($diContainer)->getFeatureConfiguration()->thenReturn($featureConfiguration);
+        Phake::when($diContainer)->getStepupIdentityProvider(Phake::anyParameters())
+            ->thenReturn(new IdentityProvider('https://gateway.example.org/metadata'));
+        Phake::when($diContainer)->getTimeProvider()->thenReturn(new TimeProvider());
+        Phake::when($diContainer)->getMfaHelper()->thenReturn($mfaHelper);
+        $this->setDiContainer($diContainer);
+
+        $originalRequest = new AuthnRequest();
+        $spIssuer = new Issuer();
+        $spIssuer->setValue('https://sp.example.edu');
+        $originalRequest->setIssuer($spIssuer);
+
+        Phake::when($this->proxyServer)->getLogger()->thenReturn($this->createStub(Psr\Log\LoggerInterface::class));
+        Phake::when($this->proxyServer)->getSigningCertificates(Phake::anyParameters())->thenReturn(
+            new EngineBlock_X509_KeyPair(
+                new EngineBlock_X509_Certificate(openssl_x509_read(file_get_contents(__DIR__.'/test.pem.crt'))),
+                new EngineBlock_X509_PrivateKey(__DIR__.'/test.pem.key')
+            )
+        );
+        Phake::when($this->proxyServer)->findRequestFromRequestId('_stepup-request-id')
+            ->thenReturn(new EngineBlock_Saml2_AuthnRequestAnnotationDecorator($originalRequest));
+
+        $bindings = new EngineBlock_Corto_Module_Bindings($this->proxyServer);
+
+        return $bindings->receiveResponse(
+            'https://engine.example.org/authentication/stepup/metadata',
+            'https://engine.example.org/authentication/stepup/consume-assertion'
+        );
+    }
+
+    private function setDiContainer($diContainer): void
+    {
+        $property = new ReflectionProperty(EngineBlock_ApplicationSingleton::class, '_diContainer');
+        $property->setValue(EngineBlock_ApplicationSingleton::getInstance(), $diContainer);
     }
 
     private function mockLogger()

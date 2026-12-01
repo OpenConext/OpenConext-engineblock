@@ -183,6 +183,16 @@ class StepupContext extends AbstractSubContext
         $mink->pressButton('Submit-unknown');
     }
 
+    /**
+     * @Given /^Stepup will return an unsigned NoPassive response containing a LoA 3 assertion$/
+     */
+    public function stepupWillReturnAnUnsignedNoPassiveResponseWithAssertion()
+    {
+        $mink = $this->getMinkContext();
+
+        $mink->pressButton('Submit-no-passive-with-assertion');
+    }
+
 
     /**
      * @Given /^the SP "([^"]*)" allows no Stepup token$/

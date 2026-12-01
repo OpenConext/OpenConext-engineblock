@@ -11,6 +11,18 @@ More information about our release strategy can be found in
 the [Development Guidelines](https://github.com/OpenConext/OpenConext-engineblock/wiki/Development-Guidelines#release-notes)
 on the EngineBlock wiki.
 
+
+## 7.3.2
+Security:
+
+* Error responses (for example NoPassive) received from IdPs and the Stepup Gateway are no longer passed on with their
+  unverified content. EngineBlock now only keeps the error status, issuer and InResponseTo of such a response, and
+  drops any assertions and signatures in it.
+* The Stepup assertion consumer now only accepts a verified, successful response, plus the two known Gateway error
+  responses (user cancelled and NoAuthnContext). Before, an unsigned NoPassive response with a forged assertion was
+  accepted as a successful Stepup authentication, which allowed a user to skip the second factor and claim any LoA.
+
+
 ## 7.3.1
 Security:
 
