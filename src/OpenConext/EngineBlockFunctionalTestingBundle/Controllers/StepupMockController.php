@@ -132,6 +132,13 @@ class StepupMockController extends AbstractController
         );
         $results['unknown'] = $this->getResponseData($request, $samlResponse);
 
+        // Parse unsigned NoPassive response which (maliciously) contains an unsigned loa3 assertion
+        $samlResponse = $this->mockStepupGateway->handleSsoNoPassiveWithUnsignedAssertion(
+            $request,
+            $this->getFullRequestUri($request)
+        );
+        $results['no-passive-with-assertion'] = $this->getResponseData($request, $samlResponse);
+
         return $results;
     }
 

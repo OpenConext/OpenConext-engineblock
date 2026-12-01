@@ -177,6 +177,18 @@ Feature:
         And the url should match "/feedback/stepup-callout-unknown"
         And the response status code should be 400
 
+    Scenario: Stepup authentication should not accept an unsigned NoPassive response containing a LoA 3 assertion
+      Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa3"
+      When I log in at "SSO-SP"
+        And I select "SSO-IdP" on the WAYF
+        And I pass through EngineBlock
+        And I pass through the IdP
+        And Stepup will return an unsigned NoPassive response containing a LoA 3 assertion
+      Then I should see "Error - Unknown strong authentication failure"
+        And the url should match "/feedback/stepup-callout-unknown"
+        And the response status code should be 400
+        And the response should not contain "urn:oasis:names:tc:SAML:2.0:status:Success"
+
     # Trusted proxy logic
     Scenario: Step-up authentication should be requested for the proxied SP when using a trusted proxy setup and if configured in the proxied SP
       Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa2"

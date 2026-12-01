@@ -133,6 +133,45 @@ class EngineBlock_Test_Corto_Module_Service_AssertionConsumerTest extends TestCa
         );
     }
 
+    public function testNoPassiveResponseIsSentBackToSpAsNoPassive(): void
+    {
+        Phake::when($this->responseMock)->getStatus()->thenReturn([
+            'Code' => Constants::STATUS_RESPONDER,
+            'SubCode' => Constants::STATUS_NO_PASSIVE,
+        ]);
+        $noPassiveResponse = Phake::mock(EngineBlock_Saml2_ResponseAnnotationDecorator::class);
+        Phake::when($this->proxyServerMock)->createNoPassiveResponse(Phake::anyParameters())
+            ->thenReturn($noPassiveResponse);
+        Phake::when($this->proxyServerMock)->sendResponseToRequestIssuer(Phake::anyParameters())
+            ->thenReturn(null);
+
+        $_SESSION = [];
+
+        $this->runServe();
+
+        Phake::verify($this->proxyServerMock)->createNoPassiveResponse($this->requestMock);
+        Phake::verify($this->proxyServerMock)->sendResponseToRequestIssuer($this->requestMock, $noPassiveResponse);
+        Phake::verify($this->proxyServerMock, Phake::never())->addConsentProcessStep(Phake::anyParameters());
+    }
+
+    public function testTransparentErrorResponseIsPassedBackToSp(): void
+    {
+        Phake::when($this->responseMock)->isTransparentErrorResponse()->thenReturn(true);
+        $errorResponse = Phake::mock(EngineBlock_Saml2_ResponseAnnotationDecorator::class);
+        Phake::when($this->proxyServerMock)->createTransparentErrorResponse(Phake::anyParameters())
+            ->thenReturn($errorResponse);
+        Phake::when($this->proxyServerMock)->sendResponseToRequestIssuer(Phake::anyParameters())
+            ->thenReturn(null);
+
+        $_SESSION = [];
+
+        $this->runServe();
+
+        Phake::verify($this->proxyServerMock)->createTransparentErrorResponse($this->requestMock, $this->responseMock);
+        Phake::verify($this->proxyServerMock)->sendResponseToRequestIssuer($this->requestMock, $errorResponse);
+        Phake::verify($this->proxyServerMock, Phake::never())->addConsentProcessStep(Phake::anyParameters());
+    }
+
     /**
      * Runs serve() and swallows only the deliberate "test-stop" exception injected via
      * addConsentProcessStep(). Any other exception is re-thrown to fail the test.

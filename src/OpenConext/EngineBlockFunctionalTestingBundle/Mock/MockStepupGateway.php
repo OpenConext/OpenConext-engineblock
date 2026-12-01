@@ -147,6 +147,38 @@ class MockStepupGateway
         return $this->createFailureResponse($destination, $requestId, $status, $subStatus, $message);
     }
 
+    /**
+     * Creates an unsigned failure response (Responder/NoPassive) that nevertheless contains an unsigned assertion
+     * with the requested LoA. EngineBlock must never treat such a response as a successful stepup.
+     *
+     * @param Request $request
+     * @param string $fullRequestUri
+     * @return Response
+     */
+    public function handleSsoNoPassiveWithUnsignedAssertion(Request $request, $fullRequestUri)
+    {
+        // parse the authnRequest
+        $authnRequest = $this->parseRequest($request, $fullRequestUri);
+
+        // get parameters from authnRequest
+        $nameId = $authnRequest->getNameId()->getValue();
+        $destination = $authnRequest->getAssertionConsumerServiceURL();
+        $authnContextClassRef = current($authnRequest->getRequestedAuthnContext()['AuthnContextClassRef']);
+        $requestId = $authnRequest->getId();
+
+        $response = $this->createFailureResponse(
+            $destination,
+            $requestId,
+            Constants::STATUS_RESPONDER,
+            Constants::STATUS_NO_PASSIVE
+        );
+        $response->setAssertions([
+            $this->createNewAssertion($nameId, $authnContextClassRef, $destination, $requestId, false, false),
+        ]);
+
+        return $response;
+    }
+
 
     /**
      * @param string $nameId
@@ -329,10 +361,17 @@ class MockStepupGateway
      * @param string $destination The ACS location
      * @param string $requestId The requestId
      * @param bool $updateAudience [default] false
+     * @param bool $sign [default] true
      * @return Assertion
      */
-    private function createNewAssertion($nameId, $authnContextClassRef, $destination, $requestId, $updateAudience = false)
-    {
+    private function createNewAssertion(
+        $nameId,
+        $authnContextClassRef,
+        $destination,
+        $requestId,
+        $updateAudience = false,
+        $sign = true
+    ) {
         $newAssertion = new Assertion();
         $newAssertion->setNotBefore($this->currentTime->getTimestamp());
         $newAssertion->setNotOnOrAfter($this->getTimestamp('PT5M'));
@@ -340,7 +379,9 @@ class MockStepupGateway
         $issuer->setValue($this->gatewayConfiguration->getIdentityProviderEntityId());
         $newAssertion->setIssuer($issuer);
         $newAssertion->setIssueInstant($this->getTimestamp());
-        $this->signAssertion($newAssertion);
+        if ($sign) {
+            $this->signAssertion($newAssertion);
+        }
         $this->addSubjectConfirmationFor($newAssertion, $destination, $requestId);
         $newNameId = new NameID();
         $newNameId->setValue($nameId);

@@ -36,6 +36,7 @@ use SAML2\HTTPRedirect;
 use SAML2\Message;
 use SAML2\Response;
 use SAML2\Signature\PublicKeyValidator;
+use SAML2\XML\saml\Issuer;
 use Twig\Environment;
 
 /**
@@ -299,6 +300,37 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
     }
 
     /**
+     * The SAML2 library refuses non-success responses before their signature is verified, so the
+     * received error response is untrusted. Never pass on its untrusted content (assertions,
+     * signature, extensions): copy only the error status fields into a newly built response.
+     *
+     * Note that the copied fields are still unverified and must not be used to grant anything.
+     */
+    private function createUntrustedErrorResponse(Response $untrusted): EngineBlock_Saml2_ResponseAnnotationDecorator
+    {
+        $status = $untrusted->getStatus();
+
+        $response = new Response();
+        $response->setId($untrusted->getId());
+        $response->setIssueInstant($untrusted->getIssueInstant());
+        $response->setDestination($untrusted->getDestination());
+        $response->setInResponseTo($untrusted->getInResponseTo());
+        $response->setStatus([
+            'Code' => $status['Code'],
+            'SubCode' => $status['SubCode'] ?? null,
+            'Message' => $status['Message'] ?? null,
+        ]);
+
+        if ($untrusted->getIssuer() !== null) {
+            $issuer = new Issuer();
+            $issuer->setValue($untrusted->getIssuer()->getValue());
+            $response->setIssuer($issuer);
+        }
+
+        return new EngineBlock_Saml2_ResponseAnnotationDecorator($response);
+    }
+
+    /**
      * @param string $serviceEntityId
      * @param string $expectedDestination
      * @return bool|EngineBlock_Saml2_ResponseAnnotationDecorator|Response
@@ -430,7 +462,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
 
                 if (isset($status['SubCode']) && $status['SubCode'] === Constants::STATUS_NO_PASSIVE) {
                     // When a no passive response status was returned from the IdP, return the response back to the ACS
-                    return new EngineBlock_Saml2_ResponseAnnotationDecorator($sspResponse);
+                    return $this->createUntrustedErrorResponse($sspResponse);
                 }
 
                 $log->notice(
@@ -450,7 +482,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
                 $isMfaTransparentSp = $mfaHelper->isTransparent($originalSpIssuer, $idpEntityId->getValue());
                 if ($isMfaTransparentSp) {
                     // The AuthnFailed response is passed transparently back to the issuer
-                    $response = new EngineBlock_Saml2_ResponseAnnotationDecorator($sspResponse);
+                    $response = $this->createUntrustedErrorResponse($sspResponse);
                     $response->setIsTransparentErrorResponse(true);
                     return $response;
                 }
@@ -472,7 +504,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
                 );
                 $exception->setFeedbackStatusCode($statusCodeDescription);
                 $exception->setFeedbackStatusMessage($statusMessage);
-                $exception->setResponse(new EngineBlock_Saml2_ResponseAnnotationDecorator($sspResponse));
+                $exception->setResponse($this->createUntrustedErrorResponse($sspResponse));
 
                 throw $exception;
 

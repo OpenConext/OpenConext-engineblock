@@ -20,7 +20,11 @@ use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use OpenConext\EngineBlock\Metadata\Entity\IdentityProvider;
 use OpenConext\EngineBlock\Metadata\MetadataRepository\InMemoryMetadataRepository;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use SAML2\Assertion;
 use SAML2\AuthnRequest;
+use SAML2\Constants;
+use SAML2\Response;
 use SAML2\XML\saml\Issuer;
 use Surfnet\SamlBundle\Signing\KeyPair;
 use Symfony\Component\HttpFoundation\Request;
@@ -108,6 +112,119 @@ class EngineBlock_Test_Corto_ProxyServerTest extends TestCase
         $request->setIssuer($issuerElement);
 
         return new EngineBlock_Saml2_AuthnRequestAnnotationDecorator($request);
+    }
+
+    public function testCreateTransparentErrorResponseCopiesOnlyTheStatus()
+    {
+        $status = [
+            'Code' => Constants::STATUS_RESPONDER,
+            'SubCode' => Constants::STATUS_AUTHN_FAILED,
+            'Message' => 'Authentication failed at the IdP',
+        ];
+        $received = $this->factoryUntrustedResponse($status);
+
+        $response = $this->factoryTransparentErrorProxyServer()->createTransparentErrorResponse(
+            $this->factoryOriginalRequest(),
+            $received
+        );
+
+        // Copied from the received response
+        $this->assertSame($status, $response->getStatus());
+
+        // Everything else comes from the base response built for the SP request
+        $this->assertSame('_base-response-id', $response->getId());
+        $this->assertSame('_sp-request-id', $response->getInResponseTo());
+        $this->assertSame('https://engine.example.org/idp', $response->getIssuer()->getValue());
+        $this->assertSame('https://sp.example.edu/acs', $response->getDestination());
+        $this->assertSame(1000, $response->getIssueInstant());
+    }
+
+    public function testCreateTransparentErrorResponseDoesNotCopyUntrustedContent()
+    {
+        $received = $this->factoryUntrustedResponse([
+            'Code' => Constants::STATUS_RESPONDER,
+            'SubCode' => Constants::STATUS_AUTHN_FAILED,
+            'Message' => 'Failed',
+        ]);
+
+        $response = $this->factoryTransparentErrorProxyServer()->createTransparentErrorResponse(
+            $this->factoryOriginalRequest(),
+            $received
+        );
+
+        $this->assertSame([], $response->getAssertions());
+        $this->assertNotSame($received->getId(), $response->getId());
+        $this->assertNotSame($received->getInResponseTo(), $response->getInResponseTo());
+        $this->assertNotSame($received->getIssuer()->getValue(), $response->getIssuer()->getValue());
+        $this->assertNotSame($received->getDestination(), $response->getDestination());
+        $this->assertNotSame($received->getIssueInstant(), $response->getIssueInstant());
+        $this->assertFalse($response->isTransparentErrorResponse());
+
+        $xml = $response->getSspMessage()->toUnsignedXML()->ownerDocument->saveXML();
+        $this->assertStringNotContainsString('Assertion', $xml);
+        $this->assertStringNotContainsString('loa3', $xml);
+    }
+
+    public function testCreateTransparentErrorResponseKeepsStatusWithoutSubCodeAndMessage()
+    {
+        $received = $this->factoryUntrustedResponse(['Code' => Constants::STATUS_REQUESTER]);
+
+        $response = $this->factoryTransparentErrorProxyServer()->createTransparentErrorResponse(
+            $this->factoryOriginalRequest(),
+            $received
+        );
+
+        // The SAML2 library always reports the three status keys, with null for the missing ones
+        $this->assertSame(
+            ['Code' => Constants::STATUS_REQUESTER, 'SubCode' => null, 'Message' => null],
+            $response->getStatus()
+        );
+    }
+
+    private function factoryUntrustedResponse(array $status): EngineBlock_Saml2_ResponseAnnotationDecorator
+    {
+        $issuer = new Issuer();
+        $issuer->setValue('https://idp.example.org/metadata');
+
+        $assertion = new Assertion();
+        $assertion->setIssuer($issuer);
+        $assertion->setAuthnContextClassRef('http://example.org/assurance/loa3');
+
+        $response = new Response();
+        $response->setId('_received-response-id');
+        $response->setIssueInstant(5000);
+        $response->setIssuer($issuer);
+        $response->setDestination('https://engine.example.org/authentication/sp/consume-assertion');
+        $response->setInResponseTo('_eb-request-id');
+        $response->setStatus($status);
+        $response->setAssertions([$assertion]);
+
+        return new EngineBlock_Saml2_ResponseAnnotationDecorator($response);
+    }
+
+    private function factoryTransparentErrorProxyServer(): EngineBlock_Corto_ProxyServer
+    {
+        $proxyServer = new class (Mockery::mock(Environment::class)) extends EngineBlock_Corto_ProxyServer {
+            protected function _createBaseResponse(EngineBlock_Saml2_AuthnRequestAnnotationDecorator $request)
+            {
+                $this->_logger = new NullLogger();
+
+                $issuer = new Issuer();
+                $issuer->setValue('https://engine.example.org/idp');
+
+                $response = new Response();
+                $response->setId('_base-response-id');
+                $response->setIssueInstant(1000);
+                $response->setInResponseTo('_sp-request-id');
+                $response->setDestination('https://sp.example.edu/acs');
+                $response->setIssuer($issuer);
+                $response->setStatus(['Code' => Constants::STATUS_SUCCESS]);
+
+                return new EngineBlock_Saml2_ResponseAnnotationDecorator($response);
+            }
+        };
+
+        return $proxyServer;
     }
 
     public function testDefaultNameIDPolicy()

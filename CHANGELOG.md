@@ -19,6 +19,12 @@ Security:
   the same trusted proxy. After the IdP responds, EngineBlock continues with the exact request it sent to the IdP.
 * Logins that are in progress during the upgrade end with a "session lost" error after the IdP responds. The user has
   to log in again.
+* Error responses (for example NoPassive) received from IdPs and the Stepup Gateway are no longer passed on with their
+  unverified content. EngineBlock now only keeps the error status, issuer and InResponseTo of such a response, and drops
+  any assertions and signatures in it.
+* The Stepup assertion consumer now only accepts a verified, successful response, plus the two known Gateway error
+  responses (user cancelled and NoAuthnContext). Before, an unsigned NoPassive response with a forged assertion was
+  accepted as a successful Stepup authentication, which allowed a user to skip the second factor and claim any LoA.
 
 
 ## 7.3.0
