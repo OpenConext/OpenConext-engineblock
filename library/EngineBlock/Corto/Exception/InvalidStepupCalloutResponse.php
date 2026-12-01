@@ -23,9 +23,9 @@ class EngineBlock_Corto_Exception_InvalidStepupCalloutResponse extends EngineBlo
      */
     private $feedback;
 
-    public function __construct($message, EngineBlock_Corto_Exception_ReceivedErrorStatusCode $exception, $severity = self::CODE_NOTICE, ?Exception $previous = null)
+    public function __construct($message, ?EngineBlock_Corto_Exception_ReceivedErrorStatusCode $exception = null, $severity = self::CODE_NOTICE, ?Exception $previous = null)
     {
-        $this->feedback = $exception->getFeedbackInfo();
+        $this->feedback = $exception !== null ? $exception->getFeedbackInfo() : [];
         parent::__construct($message, $severity, $previous);
     }
 

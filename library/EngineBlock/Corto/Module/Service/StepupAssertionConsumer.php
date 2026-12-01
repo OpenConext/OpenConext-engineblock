@@ -23,6 +23,7 @@ use OpenConext\EngineBlock\Stepup\StepupDecision;
 use OpenConext\EngineBlock\Stepup\StepupGatewayCallOutHelper;
 use OpenConext\EngineBlockBundle\Authentication\AuthenticationState;
 use Psr\Log\LoggerInterface;
+use SAML2\Constants;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 
@@ -85,6 +86,8 @@ class EngineBlock_Corto_Module_Service_StepupAssertionConsumer implements Engine
         $checkResponseSignature = true;
         try {
             $receivedResponse = $this->_server->getBindingsModule()->receiveResponse($serviceEntityId, $expectedDestination);
+            $this->assertVerifiedSuccessResponse($receivedResponse, $log);
+
             $receivedRequest = $this->_server->getReceivedRequestFromResponse($receivedResponse);
 
             if(!$receivedRequest instanceof EngineBlock_Saml2_AuthnRequestAnnotationDecorator){
@@ -107,7 +110,11 @@ class EngineBlock_Corto_Module_Service_StepupAssertionConsumer implements Engine
             $receivedResponse = $e->getResponse();
             $receivedRequest = $this->_server->getReceivedRequestFromResponse($receivedResponse);
 
-            $checkResponseSignature = false; // error responses from gateway are not signed
+            // Error responses from the gateway are not signed. This is safe because handleInvalidGatewayResponse
+            // only lets AuthnFailed (cancelled by user, which throws) and NoAuthnContext (only with allow_no_token)
+            // through, the response is only used to find the request by InResponseTo, no assertion is ever read
+            // from it, and the LoA can only be downgraded to LoA1.
+            $checkResponseSignature = false;
 
             // Update the AuthnContextClassRef to LoA 1
             $mappedLoa = $this->_stepupGatewayCallOutHelper->getStepupLoa1();
@@ -189,6 +196,45 @@ class EngineBlock_Corto_Module_Service_StepupAssertionConsumer implements Engine
     }
 
     /**
+     * The Stepup ACS only continues with a verified, plain successful response. Bindings::receiveResponse
+     * also returns some unverified error responses (NoPassive, transparent MFA errors) without throwing,
+     * these and any other unexpected response must never be used to determine the LoA.
+     *
+     * @throws EngineBlock_Corto_Exception_InvalidStepupCalloutResponse
+     */
+    private function assertVerifiedSuccessResponse(
+        EngineBlock_Saml2_ResponseAnnotationDecorator $receivedResponse,
+        LoggerInterface $log
+    ): void {
+        $status = $receivedResponse->getStatus();
+
+        $isPlainSuccess = ($status['Code'] ?? null) === Constants::STATUS_SUCCESS
+            && empty($status['SubCode'])
+            && !$receivedResponse->isTransparentErrorResponse()
+            && count($receivedResponse->getAssertions()) === 1;
+
+        if ($isPlainSuccess) {
+            return;
+        }
+
+        $log->warning(
+            'Unexpected response received from Stepup authentication gateway, rejecting',
+            [
+                'status' => $status['Code'] ?? null,
+                'substatus' => $status['SubCode'] ?? null,
+                'in_response_to' => $receivedResponse->getInResponseTo(),
+            ]
+        );
+
+        throw new EngineBlock_Corto_Exception_InvalidStepupCalloutResponse(
+            'Unexpected response received from stepup gateway'
+        );
+    }
+
+    /**
+     * This is the allowlist for error responses from the Stepup gateway: only a user cancel
+     * (Responder/AuthnFailed) and Responder/NoAuthnContext are handled, any other error is rejected.
+     *
      * @param EngineBlock_Corto_Exception_ReceivedErrorStatusCode $e
      * @throws EngineBlock_Corto_Exception_InvalidStepupCalloutResponse
      * @throws EngineBlock_Corto_Exception_InvalidStepupLoaLevel
