@@ -245,4 +245,18 @@ class EngineBlock_Test_Saml2_AuthnRequestSessionRepositoryTest extends TestCase
 
         $this->assertNull($repo->findLinkedRequestId('_req-A'));
     }
+
+    public function test_remove_link_deletes_both_link_and_linked_request(): void
+    {
+        $spRequest = $this->makeRequest('_sp-A', 'https://sp-a');
+        $idpRequest = $this->makeRequest('_idp-B');
+
+        $this->repo->store($spRequest);
+        $this->repo->link($idpRequest, $spRequest);
+
+        $this->repo->removeLink('_idp-B');
+
+        $this->assertNull($this->repo->findLinkedRequestId('_idp-B'));
+        $this->assertNull($this->repo->findLinkedRequest('_idp-B'));
+    }
 }

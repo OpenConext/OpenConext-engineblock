@@ -91,7 +91,6 @@ class EngineBlock_Corto_ProxyServer
         'stepupAssertionConsumerService'    => 'authentication_stepup_consume_assertion',
         'continueToSP'                      => 'authentication_sp_process_consent',
         'processConsentService'             => 'authentication_idp_process_consent',
-        'processedAssertionConsumerService' => 'authentication_proxy_processed_assertion',
 
         'idpMetadataService'                => 'metadata_idp',
         'spMetadataService'                 => 'metadata_sp',
@@ -734,7 +733,7 @@ class EngineBlock_Corto_ProxyServer
         $newResponse->setInResponseTo($inResponseTo);
         $newResponse->setDestination('/authentication/idp/provide-consent');
         $newResponse->setDeliverByBinding('INTERNAL');
-        $newResponse->setReturn($this->_server->getUrl('processedAssertionConsumerService'));
+        $newResponse->setReturn('/authentication/proxy/processed-assertion');
 
         $idp = $this->_server->getRepository()->fetchIdentityProviderByEntityId($receivedResponse->getIssuer()->getValue());
         $identityProvider = new Entity(new EntityId($idp->entityId), EntityType::IdP());

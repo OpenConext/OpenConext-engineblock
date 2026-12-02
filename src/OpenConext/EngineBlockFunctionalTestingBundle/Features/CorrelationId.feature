@@ -42,7 +42,7 @@ Feature:
       | Calling service 'provideConsentService'                                                                   |
       | Done calling service 'provideConsentService'                                                              |
       | Done calling service 'assertionConsumerService'                                                           |
-      | /Using internal binding for destination https:\/\/engine.dev.openconext.local\/authenticati.*/            |
+      | Using internal binding for destination /authentication/proxy/processed-assertion                          |
       | Calling service 'processedAssertionConsumerService'                                                       |
       | /No ARP available for https:\/\/engine.dev.openconext.local\/functional-testing\/CorrId-SP\/metadata. .*/ |
       | Executing the ApplyTrustedProxyBehavior output filter                                                     |

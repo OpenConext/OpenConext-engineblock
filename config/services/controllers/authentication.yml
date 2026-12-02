@@ -58,10 +58,6 @@ services:
             - '@OpenConext\EngineBlockBundle\Service\DiscoverySelectionService'
             - '@engineblock.compat.logger'
 
-    OpenConext\EngineBlockBundle\Controller\ProxyController:
-        arguments:
-            - '@engineblock.compat.application'
-
     OpenConext\EngineBlockBundle\Controller\StepupController:
         arguments:
             - '@engineblock.compat.application'

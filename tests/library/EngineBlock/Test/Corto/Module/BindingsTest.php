@@ -103,6 +103,24 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->bindings->send($response, $remoteEntity);
     }
 
+    public function testReceiveInternalResponseThrowsWhenNoInternalResponseIsParked(): void
+    {
+        $this->expectException(EngineBlock_Corto_Module_Bindings_Exception::class);
+
+        $this->bindings->receiveInternalResponse();
+    }
+
+    public function testReceiveInternalResponseReturnsAndConsumesParkedResponse(): void
+    {
+        $response = new EngineBlock_Saml2_ResponseAnnotationDecorator(new Response());
+        $this->bindings->registerInternalBindingMessage(EngineBlock_Corto_Module_Bindings::KEY_RESPONSE, $response);
+
+        $this->assertSame($response, $this->bindings->receiveInternalResponse());
+
+        $this->expectException(EngineBlock_Corto_Module_Bindings_Exception::class);
+        $this->bindings->receiveInternalResponse();
+    }
+
     /**
      * We specifically test for some error / validation messages to have a certain value,
      * and throw a custom exception if that is the case. For example we did this to show a
