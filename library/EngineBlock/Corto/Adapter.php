@@ -137,11 +137,6 @@ class EngineBlock_Corto_Adapter
         $this->_callCortoServiceUri('processConsentService');
     }
 
-    public function processedAssertionConsumer()
-    {
-        $this->_callCortoServiceUri('processedAssertionConsumerService');
-    }
-
     public function setKeyId($filter)
     {
         $this->_keyId = $filter;

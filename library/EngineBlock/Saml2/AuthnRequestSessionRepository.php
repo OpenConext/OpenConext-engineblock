@@ -174,4 +174,13 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
         $this->linkedRequestStorage[$fromRequest->getId()] = $toRequest;
         return $this;
     }
+
+    public function removeLink(?string $requestId): void
+    {
+        if (!$requestId) {
+            return;
+        }
+
+        unset($this->linkStorage[$requestId], $this->linkedRequestStorage[$requestId]);
+    }
 }

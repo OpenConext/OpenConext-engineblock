@@ -45,10 +45,7 @@ class EngineBlock_Corto_Module_Service_ProcessedAssertionConsumer implements Eng
      */
     public function serve($serviceName, Request $httpRequest)
     {
-        $serviceEntityId = $this->_server->getUrl('spMetadataService');
-        $expectedDestination = $this->_server->getUrl('assertionConsumerService');
-
-        $response = $this->_server->getBindingsModule()->receiveResponse($serviceEntityId, $expectedDestination);
+        $response = $this->_server->getBindingsModule()->receiveInternalResponse();
         $receivedRequest = $this->_server->getReceivedRequestFromResponse($response);
 
         if ($receivedRequest->getKeyId()) {
@@ -84,6 +81,8 @@ class EngineBlock_Corto_Module_Service_ProcessedAssertionConsumer implements Eng
 
         $sentResponse = $this->_server->createEnhancedResponse($receivedRequest, $response);
         $this->_server->sendResponseToRequestIssuer($receivedRequest, $sentResponse);
+
+        (new EngineBlock_Saml2_AuthnRequestSessionRepository($this->_server->getLogger()))->removeLink($response->getInResponseTo());
         return;
     }
 }
