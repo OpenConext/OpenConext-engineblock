@@ -570,12 +570,31 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
         return new EngineBlock_Saml2_ResponseAnnotationDecorator($sspResponse);
     }
 
+    /**
+     * Receive a response strictly from the in-process INTERNAL binding without falling back to HTTP.
+     *
+     * @throws EngineBlock_Corto_Module_Bindings_Exception
+     */
+    public function receiveInternalResponse(): EngineBlock_Saml2_ResponseAnnotationDecorator
+    {
+        $sspResponse = $this->_receiveMessageFromInternalBinding(self::KEY_RESPONSE);
+        if (!$sspResponse instanceof EngineBlock_Saml2_ResponseAnnotationDecorator) {
+            throw new EngineBlock_Corto_Module_Bindings_Exception(
+                'Expected a response from the internal binding, none found.'
+            );
+        }
+
+        return $sspResponse;
+    }
+
     protected function _receiveMessageFromInternalBinding($key)
     {
         if (!isset($this->_internalBindingMessages[$key])) {
             return false;
         }
-        return $this->_internalBindingMessages[$key];
+        $message = $this->_internalBindingMessages[$key];
+        unset($this->_internalBindingMessages[$key]);
+        return $message;
     }
 
     /**

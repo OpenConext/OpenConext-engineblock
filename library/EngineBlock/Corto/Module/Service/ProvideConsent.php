@@ -100,8 +100,7 @@ class EngineBlock_Corto_Module_Service_ProvideConsent
      */
     public function serve($serviceName, Request $httpRequest)
     {
-        $serviceEntityId = $this->_server->getUrl('assertionConsumerService');
-        $response = $this->_server->getBindingsModule()->receiveResponse($serviceEntityId, $serviceEntityId);
+        $response = $this->_server->getBindingsModule()->receiveInternalResponse();
 
         $receivedRequest = $this->_server->getReceivedRequestFromResponse($response);
 
