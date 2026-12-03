@@ -263,7 +263,7 @@ class EngineBlock_Test_Corto_Module_Service_ProvideConsentTest extends TestCase
         /** @var EngineBlock_Corto_Module_Bindings $bindingsModuleMock */
         $bindingsModuleMock = Phake::mock('EngineBlock_Corto_Module_Bindings');
         Phake::when($bindingsModuleMock)
-            ->receiveResponse(Phake::anyParameters())
+            ->receiveInternalResponse()
             ->thenReturn($responseFixture);
 
         return $bindingsModuleMock;

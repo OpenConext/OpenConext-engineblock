@@ -122,6 +122,11 @@ class EngineBlockContext extends AbstractSubContext
      * @var string
      */
     private $currentRequestId = '';
+
+    private ?string $capturedSamlResponse = null;
+
+    private ?string $capturedRelayState = null;
+
     /**
      * @var SbsClientStateManager
      */
@@ -887,6 +892,39 @@ class EngineBlockContext extends AbstractSubContext
             json_encode(['ID' => $requestId, 'consent' => 'yes']),
             '/authentication/idp/process-consent'
         );
+    }
+
+    /**
+     * @When /^I capture the IdP SAMLResponse$/
+     */
+    public function iCaptureTheIdpSamlResponse(): void
+    {
+        $page = $this->getMinkContext()->getSession()->getPage();
+        $samlResponseInput = $page->find('css', 'input[name="SAMLResponse"]');
+        if ($samlResponseInput === null) {
+            throw new RuntimeException('Could not find SAMLResponse input on the current page.');
+        }
+
+        $this->capturedSamlResponse = $samlResponseInput->getValue();
+        $relayStateInput = $page->find('css', 'input[name="RelayState"]');
+        $this->capturedRelayState = $relayStateInput !== null ? $relayStateInput->getValue() : null;
+    }
+
+    /**
+     * @When /^I post the captured SAMLResponse to "([^"]*)"$/
+     */
+    public function iPostTheCapturedSamlResponseTo(string $path): void
+    {
+        if ($this->capturedSamlResponse === null) {
+            throw new RuntimeException('No SAMLResponse has been captured.');
+        }
+
+        $postData = ['SAMLResponse' => $this->capturedSamlResponse];
+        if ($this->capturedRelayState !== null) {
+            $postData['RelayState'] = $this->capturedRelayState;
+        }
+
+        $this->iPostDataToEngineBlockUrl(json_encode($postData), $path);
     }
 
     /**

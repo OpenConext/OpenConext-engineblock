@@ -179,4 +179,29 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
 
         return $this;
     }
+
+    public function removeLink(?string $requestId): void
+    {
+        if (!$requestId) {
+            return;
+        }
+
+        try {
+            $session = $this->requestStack->getSession();
+        } catch (SessionNotFoundException $e) {
+            return;
+        }
+
+        $links = $session->get(self::SESSION_KEY_LINKS, []);
+        if (array_key_exists($requestId, $links)) {
+            unset($links[$requestId]);
+            $session->set(self::SESSION_KEY_LINKS, $links);
+        }
+
+        $linkedRequests = $session->get(self::SESSION_KEY_LINKED_REQUESTS, []);
+        if (array_key_exists($requestId, $linkedRequests)) {
+            unset($linkedRequests[$requestId]);
+            $session->set(self::SESSION_KEY_LINKED_REQUESTS, $linkedRequests);
+        }
+    }
 }
