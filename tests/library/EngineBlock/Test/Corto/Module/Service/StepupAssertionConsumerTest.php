@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+use OpenConext\EngineBlock\Metadata\Entity\IdentityProvider;
 use OpenConext\EngineBlock\Metadata\LoaRepository;
 use OpenConext\EngineBlock\Service\ProcessingStateHelperInterface;
 use OpenConext\EngineBlock\Stepup\StepupGatewayCallOutHelper;
@@ -33,6 +34,8 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 class EngineBlock_Test_Corto_Module_Service_StepupAssertionConsumerTest extends TestCase
 {
     private const string LOA3 = 'http://test.openconext.nl/assurance/loa3';
+
+    private const string GATEWAY_ENTITY_ID = 'https://gateway.example.org/metadata';
 
     private $originalDiContainer;
 
@@ -60,6 +63,8 @@ class EngineBlock_Test_Corto_Module_Service_StepupAssertionConsumerTest extends 
         $diContainer = Phake::mock(EngineBlock_Application_DiContainer::class);
         Phake::when($diContainer)->getFeatureConfiguration()->thenReturn($features);
         Phake::when($diContainer)->getStepupEntityIdOverrideValue()->thenReturn('');
+        Phake::when($diContainer)->getStepupIdentityProvider(Phake::anyParameters())
+            ->thenReturn(new IdentityProvider(self::GATEWAY_ENTITY_ID));
         $this->setApplicationProperty('_diContainer', $diContainer);
         $application->setLogInstance(Phake::mock(LoggerInterface::class));
 
@@ -125,6 +130,25 @@ class EngineBlock_Test_Corto_Module_Service_StepupAssertionConsumerTest extends 
                 self::createResponse(Constants::STATUS_SUCCESS, null, 2),
             ],
         ];
+    }
+
+    public function testOnlyResponsesIssuedByTheStepupGatewayAreReceived(): void
+    {
+        Phake::when($this->bindingsModuleMock)->receiveResponse(Phake::anyParameters())
+            ->thenReturn(self::createResponse(Constants::STATUS_SUCCESS, null, 1));
+
+        try {
+            $this->serve();
+        } catch (LogicException $e) {
+            $this->assertSame('passed the guard', $e->getMessage());
+        }
+
+        Phake::verify($this->bindingsModuleMock)->receiveResponse(
+            Phake::capture($serviceEntityId),
+            Phake::capture($expectedDestination),
+            Phake::capture($expectedIssuer)
+        );
+        $this->assertSame(self::GATEWAY_ENTITY_ID, $expectedIssuer);
     }
 
     public function testVerifiedSuccessResponsePassesTheGuard(): void
