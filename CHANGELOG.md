@@ -25,6 +25,9 @@ Security:
 * The Stepup assertion consumer now only accepts a verified, successful response, plus the two known Gateway error
   responses (user cancelled and NoAuthnContext). Before, an unsigned NoPassive response with a forged assertion was
   accepted as a successful Stepup authentication, which allowed a user to skip the second factor and claim any LoA.
+* The internal endpoint `/authentication/proxy/processed-assertion` is no longer reachable over HTTP. Previously, a
+  user with a paused login could post a raw IdP response to it and skip Stepup, consent, attribute release policy and
+  PDP checks. The post-processing step now only consumes the response EngineBlock parked in the session, exactly once.
 
 
 ## 7.3.0
