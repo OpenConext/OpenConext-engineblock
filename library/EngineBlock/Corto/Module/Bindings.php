@@ -327,6 +327,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
     /**
      * @param string $serviceEntityId
      * @param string $expectedDestination
+     * @param string|null $expectedIssuer When set, a response from any other issuer is rejected before its signature is verified
      * @return bool|EngineBlock_Saml2_ResponseAnnotationDecorator|Response
      *
      * @throws EngineBlock_Corto_Exception_ReceivedErrorStatusCode
@@ -336,7 +337,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
      * @throws EngineBlock_Corto_Module_Bindings_SignatureVerificationException
      * @throws EngineBlock_Corto_Module_Bindings_VerificationException
      */
-    public function receiveResponse($serviceEntityId, $expectedDestination)
+    public function receiveResponse($serviceEntityId, $expectedDestination, ?string $expectedIssuer = null)
     {
         // First check if we parked a Response somewhere in memory and are just faking a SSO
         if ($sspResponse = $this->_receiveMessageFromInternalBinding(self::KEY_RESPONSE)) {
@@ -373,6 +374,22 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
 
         // Remember idp for debugging
         $_SESSION['currentIdentityProvider'] = $idpEntityId;
+
+        if ($expectedIssuer !== null && $idpEntityId->getValue() !== $expectedIssuer) {
+            $log->warning(
+                'Received a response from an unexpected issuer, rejecting',
+                ['expected_issuer' => $expectedIssuer, 'actual_issuer' => $idpEntityId->getValue()]
+            );
+
+            throw new EngineBlock_Corto_Module_Bindings_VerificationException(
+                sprintf(
+                    'Received a response from issuer "%s", expected a response from "%s"',
+                    $idpEntityId->getValue(),
+                    $expectedIssuer
+                ),
+                EngineBlock_Exception::CODE_NOTICE
+            );
+        }
 
         // Verify that we know this IdP and have metadata for it.
         $cortoIdpMetadata = $this->_verifyKnownIdP(

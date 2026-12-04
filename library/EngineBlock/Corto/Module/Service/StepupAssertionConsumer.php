@@ -85,7 +85,11 @@ class EngineBlock_Corto_Module_Service_StepupAssertionConsumer implements Engine
 
         $checkResponseSignature = true;
         try {
-            $receivedResponse = $this->_server->getBindingsModule()->receiveResponse($serviceEntityId, $expectedDestination);
+            $receivedResponse = $this->_server->getBindingsModule()->receiveResponse(
+                $serviceEntityId,
+                $expectedDestination,
+                $application->getDiContainer()->getStepupIdentityProvider($this->_server)->entityId
+            );
             $this->assertVerifiedSuccessResponse($receivedResponse, $log);
 
             $receivedRequest = $this->_server->getReceivedRequestFromResponse($receivedResponse);

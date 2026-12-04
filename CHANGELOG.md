@@ -24,6 +24,9 @@ Security:
   user with a paused login could post a raw IdP response to it and skip Stepup, consent, attribute release policy and
   PDP checks. The post-processing step now only consumes the response EngineBlock parked in the session, exactly once.
   Please make sure in your proxy configuration that `/authentication/proxy/*` is not publicly reachable; in the default container images this has bee fixed.
+* The Stepup assertion consumer now only accepts responses issued by the configured Stepup Gateway, and checks this
+  before verifying the signature. Before, a response signed by any Identity Provider known to EngineBlock was accepted
+  as a Stepup result, which allowed a malicious or compromised Identity Provider to claim any LoA for its users.
 
 ## 7.1.1
 Security:

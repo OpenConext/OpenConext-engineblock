@@ -181,6 +181,41 @@ class MockStepupGateway
 
 
     /**
+     * Creates a correctly signed success response with the requested LoA, issued by an ordinary identity provider
+     * instead of the Stepup gateway. EngineBlock must only accept Stepup responses from the gateway.
+     *
+     * @param Request $request
+     * @param string $fullRequestUri
+     * @param string $issuerEntityId The entity ID of a registered identity provider that signs with the snakeoil key
+     * @return Response
+     */
+    public function handleSsoSuccessFromOtherIdentityProvider(Request $request, $fullRequestUri, string $issuerEntityId)
+    {
+        $authnRequest = $this->parseRequest($request, $fullRequestUri);
+
+        $response = $this->createSecondFactorOnlyResponse(
+            $authnRequest->getNameId()->getValue(),
+            $authnRequest->getAssertionConsumerServiceURL(),
+            current($authnRequest->getRequestedAuthnContext()['AuthnContextClassRef']),
+            $authnRequest->getId()
+        );
+
+        $issuer = new Issuer();
+        $issuer->setValue($issuerEntityId);
+        $response->setIssuer($issuer);
+
+        $key = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'private']);
+        $key->loadKey(file_get_contents(__DIR__ . '/../Resources/keys/snakeoil.key'));
+
+        $assertion = $response->getAssertions()[0];
+        $assertion->setIssuer($issuer);
+        $assertion->setSignatureKey($key);
+        $assertion->setCertificates([file_get_contents(__DIR__ . '/../Resources/keys/snakeoil.crt')]);
+
+        return $response;
+    }
+
+    /**
      * @param string $nameId
      * @param string $destination The ACS location
      * @param string|null $authnContextClassRef The loa level
