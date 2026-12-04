@@ -193,6 +193,16 @@ class StepupContext extends AbstractSubContext
         $mink->pressButton('Submit-no-passive-with-assertion');
     }
 
+    /**
+     * @Given /^Stepup will return a correctly signed success response issued by an ordinary identity provider$/
+     */
+    public function stepupWillReturnASuccessResponseIssuedByAnOrdinaryIdentityProvider()
+    {
+        $mink = $this->getMinkContext();
+
+        $mink->pressButton('Submit-other-idp');
+    }
+
 
     /**
      * @Given /^the SP "([^"]*)" allows no Stepup token$/

@@ -321,12 +321,12 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->createBindingsWithTwig($twig)->send($response, new ServiceProvider('https://sp.example.edu'));
     }
 
-    private function installRuntime(Twig\Environment $twig): void
+    private function installRuntime(Twig\Environment $twig, ?CorrelationIdServiceInterface $correlationIdService = null): void
     {
         \EngineBlock_ApplicationSingleton::getInstance()->setDiContainerRuntime(new DiContainerRuntime(
             $twig,
             $this->createStub(WayfRenderer::class),
-            $this->createStub(CorrelationIdServiceInterface::class),
+            $correlationIdService ?? $this->createStub(CorrelationIdServiceInterface::class),
             new CurrentCorrelationId(),
             $this->createStub(FeedbackStateHelperInterface::class),
             $this->createStub(FeedbackInfoCollectorInterface::class),
@@ -458,6 +458,29 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->assertSame($received->getDestination(), $response->getDestination());
     }
 
+    public function testResponseFromAnUnexpectedIssuerIsRejectedBeforeItIsVerified()
+    {
+        $received = $this->createForgedErrorResponse(Constants::STATUS_RESPONDER, Constants::STATUS_NO_AUTHN_CONTEXT, 'No token');
+
+        $correlationIdService = $this->createMock(CorrelationIdServiceInterface::class);
+        $correlationIdService->expects($this->once())->method('resolve')->with('_stepup-request-id');
+        $this->installRuntime($this->createStub(Twig\Environment::class), $correlationIdService);
+
+        $this->expectException(EngineBlock_Corto_Module_Bindings_VerificationException::class);
+        $this->expectExceptionMessage('expected a response from "https://other-gateway.example.org/metadata"');
+
+        $this->receiveForgedResponse($received, false, 'https://other-gateway.example.org/metadata');
+    }
+
+    public function testResponseFromTheExpectedIssuerIsProcessedAsBefore()
+    {
+        $received = $this->createForgedErrorResponse(Constants::STATUS_RESPONDER, Constants::STATUS_NO_PASSIVE, 'No passive');
+
+        $response = $this->receiveForgedResponse($received, false, 'https://gateway.example.org/metadata');
+
+        $this->assertRebuiltWithoutUntrustedContent($received, $response);
+    }
+
     private function createForgedErrorResponse(string $code, string $subCode, string $message): Response
     {
         $issuer = new Issuer();
@@ -479,7 +502,7 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         return $response;
     }
 
-    private function receiveForgedResponse(Response $response, bool $isMfaTransparent)
+    private function receiveForgedResponse(Response $response, bool $isMfaTransparent, ?string $expectedIssuer = null)
     {
         $signingKey = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'private']);
         $signingKey->loadKey(__DIR__ . '/test.pem.key', true);
@@ -521,7 +544,8 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
 
         return $bindings->receiveResponse(
             'https://engine.example.org/authentication/stepup/metadata',
-            'https://engine.example.org/authentication/stepup/consume-assertion'
+            'https://engine.example.org/authentication/stepup/consume-assertion',
+            $expectedIssuer
         );
     }
 
