@@ -28,6 +28,9 @@ Security:
 * The internal endpoint `/authentication/proxy/processed-assertion` is no longer reachable over HTTP. Previously, a
   user with a paused login could post a raw IdP response to it and skip Stepup, consent, attribute release policy and
   PDP checks. The post-processing step now only consumes the response EngineBlock parked in the session, exactly once.
+* The Stepup assertion consumer now only accepts responses issued by the configured Stepup Gateway, and checks this
+  before verifying the signature. Before, a response signed by any Identity Provider known to EngineBlock was accepted
+  as a Stepup result, which allowed a malicious or compromised Identity Provider to claim any LoA for its users.
 
 
 ## 7.3.0

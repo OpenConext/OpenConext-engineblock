@@ -26,6 +26,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 
 class StepupMockController extends AbstractController
@@ -138,6 +139,18 @@ class StepupMockController extends AbstractController
             $this->getFullRequestUri($request)
         );
         $results['no-passive-with-assertion'] = $this->getResponseData($request, $samlResponse);
+
+        // Parse successful response signed by an ordinary identity provider instead of the gateway
+        $samlResponse = $this->mockStepupGateway->handleSsoSuccessFromOtherIdentityProvider(
+            $request,
+            $this->getFullRequestUri($request),
+            $this->generateUrl(
+                'functional_testing_idp_metadata',
+                ['idpName' => 'SSO-IdP'],
+                UrlGeneratorInterface::ABSOLUTE_URL
+            )
+        );
+        $results['other-idp'] = $this->getResponseData($request, $samlResponse);
 
         return $results;
     }

@@ -189,6 +189,16 @@ Feature:
         And the response status code should be 400
         And the response should not contain "urn:oasis:names:tc:SAML:2.0:status:Success"
 
+    Scenario: Stepup authentication should not accept a success response signed by an ordinary identity provider
+      Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa3"
+      When I log in at "SSO-SP"
+        And I select "SSO-IdP" on the WAYF
+        And I pass through EngineBlock
+        And I pass through the IdP
+        And Stepup will return a correctly signed success response issued by an ordinary identity provider
+      Then the url should match "/authentication/feedback/received-invalid-response"
+        And the response should not contain "Review your information that will be shared."
+
     # Trusted proxy logic
     Scenario: Step-up authentication should be requested for the proxied SP when using a trusted proxy setup and if configured in the proxied SP
       Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa2"
