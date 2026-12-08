@@ -71,6 +71,29 @@ class ProcessingStateHelperTest extends TestCase
     }
 
     #[Test]
+    public function it_removes_only_the_named_step(): void
+    {
+        $role = m::mock(AbstractRole::class);
+        $response = m::mock(EngineBlock_Saml2_ResponseAnnotationDecorator::class);
+
+        $this->helper->addStep('req-1', ProcessingStateHelperInterface::STEP_STEPUP, $role, $response);
+        $consentStep = $this->helper->addStep('req-1', ProcessingStateHelperInterface::STEP_CONSENT, $role, $response);
+
+        $this->helper->removeStepByRequestId('req-1', ProcessingStateHelperInterface::STEP_STEPUP);
+
+        self::assertFalse($this->helper->hasStepRequestById('req-1', ProcessingStateHelperInterface::STEP_STEPUP));
+        self::assertSame($consentStep, $this->helper->getStepByRequestId('req-1', ProcessingStateHelperInterface::STEP_CONSENT));
+    }
+
+    #[Test]
+    public function it_ignores_removal_of_a_step_that_does_not_exist(): void
+    {
+        $this->helper->removeStepByRequestId('nonexistent', ProcessingStateHelperInterface::STEP_STEPUP);
+
+        self::assertFalse($this->helper->hasStepRequestById('nonexistent', ProcessingStateHelperInterface::STEP_STEPUP));
+    }
+
+    #[Test]
     public function it_clears_a_step_by_request_id(): void
     {
         $role = m::mock(AbstractRole::class);

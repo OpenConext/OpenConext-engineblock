@@ -111,6 +111,18 @@ class ProcessingStateHelper implements ProcessingStateHelperInterface
         return true;
     }
 
+    public function removeStepByRequestId(string $requestId, string $name): void
+    {
+        $processing = $this->session()->get(self::SESSION_KEY);
+        if (!isset($processing[$requestId][$name])) {
+            return;
+        }
+
+        unset($processing[$requestId][$name]);
+
+        $this->session()->set(self::SESSION_KEY, $processing);
+    }
+
     /**
      * @param string $name
      * @param string $requestId

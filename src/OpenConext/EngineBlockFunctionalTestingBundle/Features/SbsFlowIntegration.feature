@@ -104,6 +104,20 @@ Feature:
     And the response should contain "ssh_key1"
     And the response should contain "ssh_key2"
 
+  Scenario: The SBS return url cannot be used to skip a pending Stepup authentication
+    Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa2"
+    And the SP "SSO-SP" requires SRAM collaboration
+    And feature "eb.feature_enable_sram_interrupt" is enabled
+    And the sbs server will trigger the "interrupt" authz flow when called
+    And the sbs server will return valid attributes
+    And SP "SSO-SP" uses AuthnRequest ID "_sramskip0000000000000000000000001"
+    When I log in at "SSO-SP"
+    And I pass through EngineBlock
+    And I pass through the IdP
+    And I go to Engineblock URL "/authentication/idp/process-sraminterrupt?ID=_sramskip0000000000000000000000001"
+    Then the response should not contain "Review your information that will be shared."
+    And the url should not match "/functional-testing/SSO-SP/acs"
+
   Scenario: If no suitable stepup can be given, sbs interrupt is not executed
     Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa2"
     And the SP "SSO-SP" requires SRAM collaboration

@@ -54,6 +54,14 @@ class EngineBlock_Corto_Module_Service_SramInterrupt
 
         $this->_server->getLogger()->notice('User returned from SBS interrupt');
 
+        if ($this->_processingStateHelper->hasStepRequestById((string) $id, ProcessingStateHelperInterface::STEP_STEPUP)) {
+            $this->_server->getLogger()->warning('SBS interrupt return received while Stepup authentication is still pending');
+
+            throw new EngineBlock_Corto_Module_Services_Exception(
+                sprintf('Stepup authentication for ResponseID "%s" has not been completed', $id)
+            );
+        }
+
         $nextProcessStep = $this->_processingStateHelper->getStepByRequestId(
             $id,
             ProcessingStateHelperInterface::STEP_SRAM
