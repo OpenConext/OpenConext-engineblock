@@ -250,7 +250,7 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
     {
         $received = $this->createForgedErrorResponse(Constants::STATUS_RESPONDER, Constants::STATUS_NO_AUTHN_CONTEXT, 'No token');
 
-        $this->expectException(EngineBlock_Corto_Module_Bindings_VerificationException::class);
+        $this->expectException(EngineBlock_Corto_Exception_InvalidStepupCalloutResponse::class);
         $this->expectExceptionMessage('expected a response from "https://other-gateway.example.org/metadata"');
 
         $this->receiveForgedResponse($received, false, 'https://other-gateway.example.org/metadata');
