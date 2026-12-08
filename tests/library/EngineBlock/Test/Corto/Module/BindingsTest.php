@@ -466,7 +466,7 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $correlationIdService->expects($this->once())->method('resolve')->with('_stepup-request-id');
         $this->installRuntime($this->createStub(Twig\Environment::class), $correlationIdService);
 
-        $this->expectException(EngineBlock_Corto_Module_Bindings_VerificationException::class);
+        $this->expectException(EngineBlock_Corto_Exception_InvalidStepupCalloutResponse::class);
         $this->expectExceptionMessage('expected a response from "https://other-gateway.example.org/metadata"');
 
         $this->receiveForgedResponse($received, false, 'https://other-gateway.example.org/metadata');

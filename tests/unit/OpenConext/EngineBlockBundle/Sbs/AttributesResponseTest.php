@@ -20,13 +20,14 @@ namespace OpenConext\EngineBlockBundle\Tests;
 
 use OpenConext\EngineBlockBundle\Exception\InvalidSbsResponseException;
 use OpenConext\EngineBlockBundle\Sbs\AttributesResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class AttributesResponseTest extends TestCase
 {
     public function testFromDataValidAttributes()
     {
-        $jsonData = ['attributes' => ['key1' => 'value1', 'key2' => 'value2']];
+        $jsonData = ['msg' => 'authorized', 'attributes' => ['key1' => 'value1', 'key2' => 'value2']];
 
         $response = AttributesResponse::fromData($jsonData);
 
@@ -39,7 +40,7 @@ class AttributesResponseTest extends TestCase
         $this->expectException(InvalidSbsResponseException::class);
         $this->expectExceptionMessage('Key: Attributes was not found in the SBS attributes response');
 
-        $jsonData = ['someOtherKey' => []];
+        $jsonData = ['msg' => 'authorized', 'someOtherKey' => []];
         AttributesResponse::fromData($jsonData);
     }
 
@@ -48,7 +49,25 @@ class AttributesResponseTest extends TestCase
         $this->expectException(InvalidSbsResponseException::class);
         $this->expectExceptionMessage('Key: Attributes was not an array in the SBS attributes response');
 
-        $jsonData = ['attributes' => 'not_an_array'];
+        $jsonData = ['msg' => 'authorized', 'attributes' => 'not_an_array'];
         AttributesResponse::fromData($jsonData);
+    }
+
+    #[DataProvider('unauthorizedResponses')]
+    public function testFromDataRequiresAuthorizedMsg(array $jsonData)
+    {
+        $this->expectException(InvalidSbsResponseException::class);
+        $this->expectExceptionMessage('Expected msg "authorized" in the SBS attributes response');
+
+        AttributesResponse::fromData($jsonData);
+    }
+
+    public static function unauthorizedResponses(): array
+    {
+        return [
+            'msg missing' => [['attributes' => ['key1' => 'value1']]],
+            'msg interrupt' => [['msg' => 'interrupt', 'attributes' => ['key1' => 'value1']]],
+            'msg error' => [['msg' => 'error', 'attributes' => []]],
+        ];
     }
 }
