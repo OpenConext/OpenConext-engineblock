@@ -855,7 +855,7 @@ class EngineBlockContext extends AbstractSubContext
     */
     public function attributesWillReturnValidAttributes(): void
     {
-        $this->sbsClientStateManager->prepareAttributesResponse($this->sbsClientStateManager->getValidMockAttributes());
+        $this->sbsClientStateManager->prepareAttributesResponse(['msg' => Msg::Authorized->value] + $this->sbsClientStateManager->getValidMockAttributes());
     }
 
     /**
