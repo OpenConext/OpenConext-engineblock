@@ -56,6 +56,8 @@ interface ProcessingStateHelperInterface
 
     public function hasStepRequestById(string $requestId, string $name): bool;
 
+    public function removeStepByRequestId(string $requestId, string $name): void;
+
     /**
      * @param $name
      * @param $requestId
