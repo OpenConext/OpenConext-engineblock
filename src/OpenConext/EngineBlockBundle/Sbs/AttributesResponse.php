@@ -29,6 +29,9 @@ class AttributesResponse
 
     public static function fromData(array $jsonData) : AttributesResponse
     {
+        if (($jsonData['msg'] ?? null) !== Msg::Authorized->value) {
+            throw new InvalidSbsResponseException('Expected msg "authorized" in the SBS attributes response');
+        }
         if (!isset($jsonData['attributes'])) {
             throw new InvalidSbsResponseException('Key: Attributes was not found in the SBS attributes response');
         }

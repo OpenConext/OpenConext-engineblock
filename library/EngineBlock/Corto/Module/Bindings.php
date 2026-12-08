@@ -389,13 +389,12 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
                 ['expected_issuer' => $expectedIssuer, 'actual_issuer' => $idpEntityId->getValue()]
             );
 
-            throw new EngineBlock_Corto_Module_Bindings_VerificationException(
+            throw new EngineBlock_Corto_Exception_InvalidStepupCalloutResponse(
                 sprintf(
                     'Received a response from issuer "%s", expected a response from "%s"',
                     $idpEntityId->getValue(),
                     $expectedIssuer
-                ),
-                EngineBlock_Exception::CODE_NOTICE
+                )
             );
         }
 

@@ -34,6 +34,11 @@ Security:
 * The SBS (SRAM) interrupt return endpoint now refuses to continue while the Stepup authentication of the same login
   has not been completed. Before, a user could call this endpoint directly after the IdP authentication and skip the
   second factor.
+* After a successful Stepup authentication EngineBlock now removes the pending Stepup step and the link to the Stepup
+  request from the session. Before, a captured Stepup response could be replayed to satisfy a later login of the same
+  Service Provider that reused the AuthnRequest ID.
+* The SBS attributes response is now only accepted when SBS reports `msg` `authorized`. A response from an unexpected
+  issuer is shown as a Stepup callout error instead of a generic verification error.
 
 
 ## 7.3.0

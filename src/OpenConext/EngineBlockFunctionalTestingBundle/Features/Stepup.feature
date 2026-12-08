@@ -196,8 +196,27 @@ Feature:
         And I pass through EngineBlock
         And I pass through the IdP
         And Stepup will return a correctly signed success response issued by an ordinary identity provider
-      Then the url should match "/authentication/feedback/received-invalid-response"
+      Then the url should match "/feedback/stepup-callout-unknown"
+        And the response status code should be 400
         And the response should not contain "Review your information that will be shared."
+
+    Scenario: A Stepup response cannot be replayed after Stepup has completed
+      Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa2"
+        And SP "SSO-SP" does not require consent
+        And SP "SSO-SP" uses AuthnRequest ID "_stepupreplay00000000000000000000001"
+      When I log in at "SSO-SP"
+        And I select "SSO-IdP" on the WAYF
+        And I pass through EngineBlock
+        And I pass through the IdP
+        And I keep the Stepup "success" response for later
+        And Stepup will successfully verify a user
+        And I pass through EngineBlock
+      Then the url should match "/functional-testing/SSO-SP/acs"
+      When I log in at "SSO-SP"
+        And I pass through EngineBlock
+        And I pass through the IdP
+        And I submit the kept Stepup response
+      Then the response should not contain "/functional-testing/SSO-SP/acs"
 
     # Trusted proxy logic
     Scenario: Step-up authentication should be requested for the proxied SP when using a trusted proxy setup and if configured in the proxied SP
