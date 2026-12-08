@@ -31,6 +31,9 @@ Security:
 * The Stepup assertion consumer now only accepts responses issued by the configured Stepup Gateway, and checks this
   before verifying the signature. Before, a response signed by any Identity Provider known to EngineBlock was accepted
   as a Stepup result, which allowed a malicious or compromised Identity Provider to claim any LoA for its users.
+* The SBS (SRAM) interrupt return endpoint now refuses to continue while the Stepup authentication of the same login
+  has not been completed. Before, a user could call this endpoint directly after the IdP authentication and skip the
+  second factor.
 
 
 ## 7.3.0
