@@ -39,6 +39,8 @@ Security:
   Service Provider that reused the AuthnRequest ID.
 * The SBS attributes response is now only accepted when SBS reports `msg` `authorized`. A response from an unexpected
   issuer is shown as a Stepup callout error instead of a generic verification error.
+* Updated the Symfony components (7.4.24/7.4.25) and Twig within their current version constraints to resolve open
+  security advisories.
 
 
 ## 7.3.0
