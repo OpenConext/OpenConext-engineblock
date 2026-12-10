@@ -64,6 +64,10 @@ When the `default` key uses the Private Key Agent, encrypted assertions received
 
 Parameterless `xmlenc11#rsa-oaep` is rejected before the agent is called. A local `default` key (`backend: local`) still decrypts parameterless `xmlenc11#rsa-oaep`.
 
+Before switching the default key to the agent, search for `Received encrypted Assertion` log entries with
+`incomplete_xmlenc11_oaep` set to true, or whose `key_transport_algorithms` contain an algorithm other than the two
+listed above (such as `xmlenc#rsa-1_5`). The `issuer` field identifies the IdP to contact.
+
 ## Key rollover
 
 - Signing and metadata rollover work the same way as with local keys: add a new key ID under `encryption_keys` and update remote entities to use its metadata/SSO route.

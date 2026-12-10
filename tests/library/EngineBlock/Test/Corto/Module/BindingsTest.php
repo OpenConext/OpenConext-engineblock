@@ -576,6 +576,7 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
                 'content_encryption_algorithm' => 'http://www.w3.org/2009/xmlenc11#aes256-gcm',
                 'key_transport_algorithms' => $expectedKeyTransportAlgorithms,
                 'key_layout' => $expectedKeyLayout,
+                'incomplete_xmlenc11_oaep' => false,
             ]
         );
 

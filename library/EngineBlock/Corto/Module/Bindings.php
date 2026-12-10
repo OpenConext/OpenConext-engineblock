@@ -1520,9 +1520,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
                 );
             }
 
-            $hasDigest = $this->query($encryptedKey, './xenc:EncryptionMethod/ds:DigestMethod') !== [];
-            $hasMgf = $this->query($encryptedKey, './xenc:EncryptionMethod/xenc11:MGF') !== [];
-            if (!$hasDigest || !$hasMgf) {
+            if (!$this->hasExplicitOaepParameters($encryptedKey)) {
                 throw new EngineBlock_Corto_Module_Bindings_VerificationException(
                     'Key transport "' . XmlSecurityConstants::KEY_TRANSPORT_OAEP . '" requires explicit DigestMethod '
                     . 'and MGF parameters with the private key agent',
@@ -1598,9 +1596,19 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
                         $encryptedKeys
                     ),
                     'key_layout' => $keyLayout,
+                    'incomplete_xmlenc11_oaep' => array_any($encryptedKeys, fn(Element $key): bool =>
+                        $this->getEncryptionMethodAlgorithm($key) === XmlSecurityConstants::KEY_TRANSPORT_OAEP
+                        && !$this->hasExplicitOaepParameters($key)
+                    ),
                 ]
             );
         }
+    }
+
+    private function hasExplicitOaepParameters(Element $encryptedKey): bool
+    {
+        return $this->query($encryptedKey, './xenc:EncryptionMethod/ds:DigestMethod') !== []
+            && $this->query($encryptedKey, './xenc:EncryptionMethod/xenc11:MGF') !== [];
     }
 
     private function getEncryptionMethodAlgorithm(Element $element): ?string
