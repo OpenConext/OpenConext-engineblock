@@ -28,14 +28,14 @@ framework:
     trusted_hosts: ~
     handle_all_throwables: true
 
-    # Enables session support. Note that the session will ONLY be started if you read or write from it.
+    # The namespace listener opens sessions presented by cookie before controllers can read Corto state.
     # Remove or comment this section to explicitly disable session support.
     session:
         # ID of the service used for session storage
         # NULL means that Symfony uses PHP default session mechanism
         handler_id: null
         storage_factory_id: session.storage.factory.native
-        # Use a fresh cookie name for every cutover and rollback to separate incompatible session formats.
+        # See docs/session_cutover.md for cookie naming and session storage requirements.
         name: '%session_cookie_name%'
         cookie_secure: true
         cookie_samesite: 'none'

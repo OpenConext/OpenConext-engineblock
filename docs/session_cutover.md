@@ -13,11 +13,15 @@ prevent one release from deserializing another release's objects is to never let
 
 - every cutover, rollback and roll forward requires separate or purged session storage: a separate session save path
   or store, or one that is emptied before the switch;
-- a cutover or roll forward also requires a fresh `session_cookie_name`. A rollback cannot change the cookie name,
+- when switching all traffic at once, use a fresh `session_cookie_name` for the cutover or roll forward. A rollback cannot change the cookie name,
   because the previous release always uses `main`.
 
 A fresh cookie name alone is not enough, because a session ID that is presented under the new cookie name still loads
 whatever data shared storage holds for it.
+
+When each deployment has its own session store and the load balancer routes existing sessions to their original
+deployment until they finish, both deployments can use `session_cookie_name: main`. Keep that routing in place
+while draining. In this setup the stores are already separate and need no purge.
 
 ## Safeguards in EngineBlock
 
@@ -26,7 +30,7 @@ These checks limit the damage when the procedure above is not followed. They do 
 1. **Session cookie name.** The cookie name is configured with the `session_cookie_name` parameter
    (`config/packages/parameters.yml`). The default for this release is `engineblock_session_v7`; previous releases used
    `main`. A browser that still carries only the old cookie starts a new, empty session.
-2. **Namespace marker.** Every session written by this release carries a marker that combines the cookie name and the
+2. **Namespace marker.** Every nonempty session written by this release carries a marker that combines the cookie name and the
    message storage format. A session without the expected marker is invalidated before EngineBlock uses any
    authentication state from it, and the notice `Discarding session state that was not written by this release` is
    logged. The session data has already been deserialized by then.
@@ -39,7 +43,7 @@ These checks limit the damage when the procedure above is not followed. They do 
 
 EngineBlock does not attempt to convert state written by another release.
 
-## Cutover
+## Cutover when switching all traffic at once
 
 1. Announce a short maintenance window. Users who are in the middle of a login when the cutover happens must restart
    it.

@@ -20,6 +20,8 @@ namespace OpenConext\EngineBlockBundle\EventListener;
 
 use EngineBlock_Saml2_MessageAnnotationDecorator;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
@@ -28,13 +30,13 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  *
  * @SuppressWarnings(PHPMD.Superglobals) Native Corto sessions keep the marker at the top level.
  *
- * Every session written by this release carries a namespace marker. A session presented without the expected
+ * Every nonempty session written by this release carries a namespace marker. A session presented without the expected
  * marker (a reused cookie name, a rollback, or a release with another serialization format) is invalidated before
  * EngineBlock uses any authentication state from it.
  *
  * This is an additional check only: PHP has already deserialized the session data when the marker is read, so it
- * does not prevent cross-version deserialization. That requires separate or purged session storage, plus a fresh
- * session cookie name for a cutover or roll forward (docs/session_cutover.md).
+ * does not prevent cross-version deserialization. That requires separate or purged session storage, as described
+ * in docs/session_cutover.md.
  */
 final class SessionNamespaceListener
 {
@@ -42,8 +44,10 @@ final class SessionNamespaceListener
 
     private string $namespace;
 
-    public function __construct(string $sessionCookieName, private readonly LoggerInterface $logger)
-    {
+    public function __construct(
+        private readonly string $sessionCookieName,
+        private readonly LoggerInterface $logger,
+    ) {
         $this->namespace = $sessionCookieName . '|' . EngineBlock_Saml2_MessageAnnotationDecorator::SERIALIZATION_FORMAT;
     }
 
@@ -54,7 +58,7 @@ final class SessionNamespaceListener
         }
 
         $request = $event->getRequest();
-        if (!$request->hasPreviousSession()) {
+        if (!$request->cookies->has($this->sessionCookieName) || !$request->hasPreviousSession()) {
             return;
         }
 
@@ -63,8 +67,8 @@ final class SessionNamespaceListener
             $session->start();
         }
 
-        $marker = $_SESSION[self::SESSION_KEY] ?? $session->get(self::SESSION_KEY);
-        if ($marker === $this->namespace) {
+        $marker = self::readMarker($session);
+        if ($marker === $this->namespace || !self::hasData($session)) {
             return;
         }
 
@@ -87,20 +91,63 @@ final class SessionNamespaceListener
         }
 
         if (session_status() === PHP_SESSION_ACTIVE) {
-            if (($_SESSION[self::SESSION_KEY] ?? null) !== $this->namespace) {
+            if (self::hasNativeData()) {
                 $_SESSION[self::SESSION_KEY] = $this->namespace;
+            } else {
+                unset($_SESSION[self::SESSION_KEY]);
             }
             return;
         }
 
         $request = $event->getRequest();
-        if (!$request->hasSession()) {
+        if (!$request->hasSession(true)) {
             return;
         }
 
         $session = $request->getSession();
-        if ($session->isStarted() && $session->get(self::SESSION_KEY) !== $this->namespace) {
-            $session->set(self::SESSION_KEY, $this->namespace);
+        // PHP clears the native session ID on session_destroy(), even if Symfony still reports it as started.
+        if (!$session->isStarted() || $session->getId() === '') {
+            return;
         }
+        if (self::hasSessionData($session)) {
+            $session->set(self::SESSION_KEY, $this->namespace);
+        } else {
+            $session->remove(self::SESSION_KEY);
+        }
+    }
+
+    private static function readMarker(SessionInterface $session): mixed
+    {
+        return session_status() === PHP_SESSION_ACTIVE
+            ? ($_SESSION[self::SESSION_KEY] ?? null)
+            : $session->get(self::SESSION_KEY);
+    }
+
+    /**
+     * An empty session (such as a fresh one PHP created for an unknown ID) holds no state to discard.
+     */
+    private static function hasData(SessionInterface $session): bool
+    {
+        return session_status() === PHP_SESSION_ACTIVE ? self::hasNativeData() : self::hasSessionData($session);
+    }
+
+    private static function hasNativeData(): bool
+    {
+        $data = $_SESSION;
+        unset($data[self::SESSION_KEY], $data['_sf2_meta']);
+        foreach (['_sf2_attributes', '_symfony_flashes'] as $bag) {
+            if (empty($data[$bag])) {
+                unset($data[$bag]);
+            }
+        }
+        return $data !== [];
+    }
+
+    private static function hasSessionData(SessionInterface $session): bool
+    {
+        $attributes = $session->all();
+        unset($attributes[self::SESSION_KEY]);
+        return $attributes !== []
+            || ($session instanceof FlashBagAwareSessionInterface && $session->getFlashBag()->peekAll() !== []);
     }
 }

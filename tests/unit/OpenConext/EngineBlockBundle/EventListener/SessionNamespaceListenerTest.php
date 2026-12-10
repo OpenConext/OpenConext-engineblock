@@ -29,6 +29,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -45,8 +46,8 @@ class SessionNamespaceListenerTest extends TestCase
     #[Test]
     public function a_session_written_by_this_release_is_kept(): void
     {
-        $_SESSION = [SessionNamespaceListener::SESSION_KEY => $this->expectedNamespace()];
         [$request, $session] = $this->requestWithPreviousSession();
+        $session->set(SessionNamespaceListener::SESSION_KEY, $this->expectedNamespace());
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->never())->method('notice');
 
@@ -58,8 +59,8 @@ class SessionNamespaceListenerTest extends TestCase
     #[Test]
     public function a_session_without_this_release_marker_is_invalidated(): void
     {
-        $_SESSION = [SessionNamespaceListener::SESSION_KEY => 'main|engineblock-saml2-v4/1'];
         [$request, $session] = $this->requestWithPreviousSession();
+        $session->set(SessionNamespaceListener::SESSION_KEY, 'main|engineblock-saml2-v4/1');
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('notice')->with(
             $this->anything(),
@@ -74,7 +75,7 @@ class SessionNamespaceListenerTest extends TestCase
     #[Test]
     public function a_request_without_a_previous_session_does_not_start_one(): void
     {
-        $session = new Session(new MockArraySessionStorage());
+        $session = new Session(new MockArraySessionStorage(self::COOKIE_NAME));
         $request = new Request();
         $request->setSession($session);
 
@@ -86,7 +87,7 @@ class SessionNamespaceListenerTest extends TestCase
     #[Test]
     public function a_symfony_session_marked_on_response_is_kept_on_the_next_request(): void
     {
-        $storage = new MockArraySessionStorage();
+        $storage = new MockArraySessionStorage(self::COOKIE_NAME);
         $session = new Session($storage);
         $session->set('flow', 'in-flight');
         $request = new Request();
@@ -118,6 +119,7 @@ class SessionNamespaceListenerTest extends TestCase
         ini_set('session.cache_limiter', '');
         session_save_path(sys_get_temp_dir());
         session_start();
+        $_SESSION['flow'] = 'in-flight';
 
         (new SessionNamespaceListener(self::COOKIE_NAME, new NullLogger()))->onKernelResponse(new ResponseEvent(
             $this->createStub(HttpKernelInterface::class),
@@ -130,6 +132,77 @@ class SessionNamespaceListenerTest extends TestCase
         session_destroy();
     }
 
+    #[Test]
+    #[RunInSeparateProcess]
+    public function empty_native_session_with_cookie_keeps_its_id_and_receives_no_marker(): void
+    {
+        $request = new Request();
+        $session = $this->nativeSession($request);
+        $session->start();
+        $id = $session->getId();
+        $request->cookies->set(self::COOKIE_NAME, $id);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('notice');
+        $listener = new SessionNamespaceListener(self::COOKIE_NAME, $logger);
+
+        try {
+            $listener->onKernelRequest($this->requestEvent($request));
+            self::assertSame($id, $session->getId());
+            $listener->onKernelResponse($this->responseEvent($request));
+            self::assertArrayNotHasKey(SessionNamespaceListener::SESSION_KEY, $_SESSION);
+        } finally {
+            session_destroy();
+        }
+    }
+
+    #[Test]
+    public function an_empty_symfony_session_drops_its_marker_on_response(): void
+    {
+        $request = new Request();
+        $session = new Session(new MockArraySessionStorage(self::COOKIE_NAME));
+        $session->set(SessionNamespaceListener::SESSION_KEY, $this->expectedNamespace());
+        $request->setSession($session);
+
+        (new SessionNamespaceListener(self::COOKIE_NAME, new NullLogger()))->onKernelResponse($this->responseEvent($request));
+
+        self::assertSame([], $session->all());
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    public function response_after_native_session_destroy_preserves_the_destroyed_state(): void
+    {
+        $request = new Request();
+        $session = $this->nativeSession($request);
+        $session->set('flow', 'in-flight');
+        session_destroy();
+        self::assertTrue($session->isStarted());
+        $afterDestroy = $_SESSION;
+
+        (new SessionNamespaceListener(self::COOKIE_NAME, new NullLogger()))->onKernelResponse($this->responseEvent($request));
+
+        self::assertSame(PHP_SESSION_NONE, session_status());
+        self::assertSame($afterDestroy, $_SESSION);
+        self::assertFalse($session->has(SessionNamespaceListener::SESSION_KEY));
+    }
+
+    private function nativeSession(Request $request): Session
+    {
+        session_save_path(sys_get_temp_dir());
+        $session = new Session(new NativeSessionStorage([
+            'name' => self::COOKIE_NAME,
+            'use_cookies' => false,
+            'cache_limiter' => '',
+        ]));
+        $request->setSession($session);
+        return $session;
+    }
+
+    private function responseEvent(Request $request): ResponseEvent
+    {
+        return new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, new Response());
+    }
+
     private function expectedNamespace(): string
     {
         return self::COOKIE_NAME . '|' . EngineBlock_Saml2_MessageAnnotationDecorator::SERIALIZATION_FORMAT;
@@ -140,7 +213,7 @@ class SessionNamespaceListenerTest extends TestCase
      */
     private function requestWithPreviousSession(): array
     {
-        $storage = new MockArraySessionStorage();
+        $storage = new MockArraySessionStorage(self::COOKIE_NAME);
         $storage->setSessionData(['_sf2_attributes' => ['flow' => 'in-flight']]);
         $session = new Session($storage);
 

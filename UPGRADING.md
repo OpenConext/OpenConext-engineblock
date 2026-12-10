@@ -3,14 +3,15 @@
 ## Unreleased
 
 EngineBlock now uses saml2 v7 for its SAML messages. Session state written by earlier releases cannot be used: users
-who are in the middle of a login during the upgrade must restart it.
+whose login moves to the new release must restart it.
 
 - Upgrade from 7.3.1, and roll back to 7.3.1 if needed. Earlier releases lack the security fix for
   GHSA-753q-m5jf-v3m2, so rolling back past 7.3.1 reintroduces it.
 - Add `session_cookie_name` to `parameters.yaml`, suggested value: `engineblock_session_v7`. Earlier releases used the
   fixed cookie name `main`.
 - The upgrade, a rollback and every roll forward require separate or purged session storage. The upgrade and every
-  roll forward also require a fresh cookie name; a rollback keeps `main`. PHP deserializes session data before
+  roll forward use a fresh cookie name when switching all traffic at once. Deployments with isolated stores and
+  load-balancer draining can retain `main`. A rollback to 7.3.1 uses `main`. PHP deserializes session data before
   EngineBlock can check it, so a new cookie name alone does not keep releases apart. See
   [docs/session_cutover.md](docs/session_cutover.md).
 - **Attribute manipulations in Manage:** manipulations are evaluated on every login for that SP or IdP, so an error
