@@ -783,6 +783,61 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->bindings->receiveRequest();
     }
 
+    #[DataProvider('unsupportedIncomingBindingProvider')]
+    public function testIncomingBindingIsRejected(string $method, string $input, bool $isResponse, string $exception): void
+    {
+        $http = $this->createStub(EngineBlock_Http_Request::class);
+        $http->method('getMethod')->willReturn($method);
+        $http->method('getQueryString')->willReturn($method === 'GET' ? $input : '');
+        $http->method('getRawBody')->willReturn($input);
+        $http->method('getPostParameter')->willReturnCallback(static fn ($name) =>
+            $method === 'POST' && $name === 'SAMLart' && str_starts_with($input, 'SAMLart=') ? 'artifact' : null
+        );
+        EngineBlock_ApplicationSingleton::getInstance()->setHttpRequest($http);
+
+        $this->expectException($exception);
+        if ($isResponse) {
+            $this->bindings->receiveResponse(self::EB_SP_ENTITY_ID, self::ACS);
+        } else {
+            $this->bindings->receiveRequest();
+        }
+    }
+
+    public static function unsupportedIncomingBindingProvider(): iterable
+    {
+        $unsupported = EngineBlock_Corto_Module_Bindings_UnsupportedBindingException::class;
+        foreach (['request' => false, 'response' => true] as $label => $response) {
+            yield "$label GET Artifact" => ['GET', 'SAMLart=artifact', $response, $unsupported];
+            yield "$label POST Artifact" => ['POST', 'SAMLart=artifact', $response, $unsupported];
+            yield "$label SOAP POST" => ['POST', '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"/>', $response, $unsupported];
+            yield "$label PUT" => ['PUT', '', $response, $unsupported];
+        }
+    }
+
+    public function testRequestBindingRejectsResponseRoot(): void
+    {
+        $this->postMessage('SAMLRequest', $this->responseXml());
+        $this->expectException(EngineBlock_Corto_Module_Bindings_UnsupportedBindingException::class);
+        $this->bindings->receiveRequest();
+    }
+
+    public function testResponseBindingRejectsRequestRoot(): void
+    {
+        $this->postMessage('SAMLResponse', $this->authnRequestXml());
+        $this->expectException(EngineBlock_Corto_Module_Bindings_Exception::class);
+        $this->expectExceptionMessage('Unsupported Message received: "AuthnRequest"');
+        $this->bindings->receiveResponse(self::EB_SP_ENTITY_ID, self::ACS);
+    }
+
+    public function testSendingAnUnsupportedBindingIsRejected(): void
+    {
+        $response = EngineBlock_Test_Saml2_MessageFixtures::annotatedResponse();
+        $response->setDeliverByBinding('urn:unsupported');
+        $this->expectException(EngineBlock_Corto_Module_Bindings_Exception::class);
+        $this->expectExceptionMessage('Unsupported Binding');
+        $this->bindings->send($response, new ServiceProvider(self::SP_ENTITY_ID));
+    }
+
     public function testRedirectResponseIsNotSupported()
     {
         $this->redirectMessage('SAMLResponse=' . urlencode(base64_encode(gzdeflate($this->responseXml()))));

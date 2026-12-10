@@ -86,19 +86,6 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
     );
 
     /**
-     * Supported bindings in Corto.
-     * @var array
-     */
-    protected $_bindings = array(
-        'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect'        => '_sendHTTPRedirect',
-        'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST'            => '_sendHTTPPost',
-        'INTERNAL'                                                  => 'sendInternal',
-        'JSON-Redirect'                                             => '_sendHTTPRedirect',
-        'JSON-POST'                                                 => '_sendHTTPPost',
-        ''                                                          => '_sendHTTPRedirect'
-    );
-
-    /**
      * @var array
      */
     protected $_internalBindingMessages = array();
@@ -169,7 +156,15 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
         try {
             if ($method === 'GET') {
                 // Keep the original query bytes: the Redirect signature covers them as received.
-                $redirectQuery = ReceivedAuthnRequestQueryString::parse((string) $httpRequest->getQueryString());
+                $query = (string) $httpRequest->getQueryString();
+                if (!self::hasQueryParameter($query, ReceivedAuthnRequestQueryString::PARAMETER_REQUEST)) {
+                    // Such as an HTTP-Artifact SAMLart: report the binding, as HTTP-POST does.
+                    throw new EngineBlock_Corto_Module_Bindings_UnsupportedBindingException(
+                        'Missing SAMLRequest parameter in the HTTP-Redirect request',
+                        EngineBlock_Exception::CODE_NOTICE
+                    );
+                }
+                $redirectQuery = ReceivedAuthnRequestQueryString::parse($query);
                 $xml = $redirectQuery->getDecodedSamlRequest();
                 $relayState = $redirectQuery->hasRelayState() ? urldecode($redirectQuery->getRelayState()) : null;
             } elseif ($method === 'POST') {
@@ -561,6 +556,8 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
         try {
             $xml = $this->decodePostedMessage($httpRequest, self::KEY_RESPONSE);
             $root = Saml2Value::documentElement($xml);
+        } catch (EngineBlock_Corto_Module_Bindings_Exception $exception) {
+            throw $exception;
         } catch (Exception $exception) {
             throw new EngineBlock_Corto_Module_Bindings_VerificationException(
                 sprintf('Unable to receive the Response: %s', $exception->getMessage()),
@@ -1291,7 +1288,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
      */
     public function isSupportedBinding($binding)
     {
-        return (isset($this->_bindings[$binding]));
+        return in_array($binding, [Constants::BINDING_HTTP_REDIRECT, Constants::BINDING_HTTP_POST, 'INTERNAL'], true);
     }
 
     public function sendInternal(EngineBlock_Saml2_MessageAnnotationDecorator $message, ?string $internalDestination = null)
@@ -1423,6 +1420,14 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
         }
 
         return $xml;
+    }
+
+    private static function hasQueryParameter(string $query, string $name): bool
+    {
+        return array_any(
+            explode('&', ltrim($query, '?')),
+            static fn(string $pair): bool => str_starts_with($pair, $name . '=')
+        );
     }
 
     private function postedRelayState(EngineBlock_Http_Request $httpRequest): ?string
