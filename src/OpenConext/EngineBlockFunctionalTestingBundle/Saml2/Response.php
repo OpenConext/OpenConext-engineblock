@@ -35,6 +35,8 @@ use SimpleSAML\XMLSecurity\XML\ds\KeyInfo;
  *
  * Signing and encryption are applied to the serialized DOM when the XML is generated, so values saml2 v7 refuses
  * to model (e.g. an invalid AuthnContextClassRef) can still be sent, and the XML can be overridden altogether.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) A test fixture that builds, signs and encrypts the whole message.
  */
 class Response
 {

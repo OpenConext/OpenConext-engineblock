@@ -170,6 +170,10 @@ final class XmlSecurity
     /**
      * Encrypt a standalone assertion with the supplied block cipher and a shared key or certificate.
      * The optional key transport element carries the algorithm URI without explicit OAEP parameters.
+     *
+     * @SuppressWarnings(PHPMD.UndefinedVariable) PHPMD reads the static property C::$BLOCK_CIPHER_ALGORITHMS
+     *                                           as a variable.
+     * @SuppressWarnings(PHPMD.CamelCaseVariableName) The same static property is named by xml-security.
      */
     public static function encryptAssertion(
         Element $assertion,

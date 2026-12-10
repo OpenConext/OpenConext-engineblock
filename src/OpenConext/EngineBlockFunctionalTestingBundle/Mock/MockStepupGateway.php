@@ -244,17 +244,7 @@ class MockStepupGateway
         }
 
         // 4. Validate issuer
-        $features = $this->application->getDiContainer()->getFeatureConfiguration();
-        $expectedIssuer = $features->isEnabled('eb.stepup.sfo.override_engine_entityid')
-            ? $this->sfoRolloverEntityId
-            : $this->gatewayConfiguration->getServiceProviderEntityId();
-        if ($expectedIssuer !== $authnRequest->getIssuerValue()) {
-            throw new BadRequestHttpException(sprintf(
-                'Actual issuer "%s" does not match the AuthnRequest Issuer "%s"',
-                $expectedIssuer,
-                $authnRequest->getIssuerValue()
-            ));
-        }
+        $this->assertExpectedIssuer($authnRequest);
 
         // 5. Validate the signature of the query (SAML bindings 3.4.4.1)
         // The query string to validate needs to be urlencoded again because Symfony has already decoded this for us
@@ -281,6 +271,21 @@ class MockStepupGateway
         }
 
         return $authnRequest;
+    }
+
+    private function assertExpectedIssuer(EngineBlock_Saml2_AuthnRequestAnnotationDecorator $authnRequest): void
+    {
+        $features = $this->application->getDiContainer()->getFeatureConfiguration();
+        $expectedIssuer = $features->isEnabled('eb.stepup.sfo.override_engine_entityid')
+            ? $this->sfoRolloverEntityId
+            : $this->gatewayConfiguration->getServiceProviderEntityId();
+        if ($expectedIssuer !== $authnRequest->getIssuerValue()) {
+            throw new BadRequestHttpException(sprintf(
+                'Actual issuer "%s" does not match the AuthnRequest Issuer "%s"',
+                $expectedIssuer,
+                $authnRequest->getIssuerValue()
+            ));
+        }
     }
 
     /**

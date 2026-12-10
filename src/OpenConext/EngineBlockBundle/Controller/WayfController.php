@@ -154,19 +154,7 @@ class WayfController
                         $this->clearRememberedIdpCookie($cookie);
                     }
                 }
-                // Clear all session-data on the server
-                if (session_status() === PHP_SESSION_ACTIVE) {
-                    session_unset();
-                    session_destroy();
-                    // Close Symfony's session storage before the response listener manages cookies.
-                    if ($request->hasSession() && $request->getSession()->isStarted()) {
-                        $request->getSession()->save();
-                    }
-                } elseif ($request->hasPreviousSession()) {
-                    $session = $request->getSession();
-                    $session->invalidate();
-                    $session->save();
-                }
+                $this->clearServerSession($request);
                 $removal = true;
                 $all = true;
             } else {
@@ -200,5 +188,27 @@ class WayfController
         }
 
         return new Response($this->twig->render('@theme/Default/View/Error/not-found.html.twig'), 404);
+    }
+
+    /**
+     * Clear all session data on the server.
+     */
+    private function clearServerSession(Request $request): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_unset();
+            session_destroy();
+            // Close Symfony's session storage before the response listener manages cookies.
+            if ($request->hasSession() && $request->getSession()->isStarted()) {
+                $request->getSession()->save();
+            }
+            return;
+        }
+
+        if ($request->hasPreviousSession()) {
+            $session = $request->getSession();
+            $session->invalidate();
+            $session->save();
+        }
     }
 }
