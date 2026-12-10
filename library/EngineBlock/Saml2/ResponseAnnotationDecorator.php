@@ -225,9 +225,6 @@ class EngineBlock_Saml2_ResponseAnnotationDecorator extends EngineBlock_Saml2_Me
     public function setAttributesValueTypes(array $valueTypes): static
     {
         $this->attributeValueTypes = $valueTypes;
-        if ($this->hasAssertion()) {
-            $this->setAttributes($this->getAttributes());
-        }
         return $this;
     }
 
@@ -523,6 +520,18 @@ class EngineBlock_Saml2_ResponseAnnotationDecorator extends EngineBlock_Saml2_Me
     public function getSramInterruptNonce(): string
     {
         return $this->SramInterruptNonce;
+    }
+
+    #[Override]
+    public function isRestoredFromForeignState(): bool
+    {
+        return parent::isRestoredFromForeignState() || ($this->originalResponse?->isRestoredFromForeignState() ?? false);
+    }
+
+    #[Override]
+    protected function canSerializeMessage(): bool
+    {
+        return parent::canSerializeMessage() && ($this->originalResponse?->canSerializeMessage() ?? true);
     }
 
     #[Override]

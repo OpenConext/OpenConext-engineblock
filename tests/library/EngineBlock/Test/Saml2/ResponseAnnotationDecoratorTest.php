@@ -80,6 +80,30 @@ class EngineBlock_Test_Saml2_ResponseAnnotationDecoratorTest extends TestCase
         $this->assertSame('https://engine/consent', $restored->getReturn());
     }
 
+    public function test_value_types_can_be_set_before_replacing_existing_attributes(): void
+    {
+        $response = EngineBlock_Test_Saml2_MessageFixtures::annotatedResponse();
+        $response->setAttributes(['urn:age' => ['unknown', 'withheld']]);
+        $response->setAttributesValueTypes(['urn:age' => ['xs:integer']]);
+        $response->setAttributes(['urn:age' => ['42']]);
+
+        self::assertMatchesRegularExpression('#xsi:type="xs:integer">42<#', $response->toXml());
+    }
+
+    public function test_partly_restored_response_can_be_cast_to_string_for_logging(): void
+    {
+        $response = EngineBlock_Test_Saml2_MessageFixtures::annotatedResponse();
+        $state = $response->__serialize();
+        $state['customNameId'] = '<invalid/>';
+        $restored = new EngineBlock_Saml2_ResponseAnnotationDecorator(EngineBlock_Test_Saml2_MessageFixtures::response());
+        $restored->__unserialize($state);
+
+        $dump = json_decode((string) $restored, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($state['_serializableSspMessageXml'], $dump['sspMessage']);
+        $this->expectException(EngineBlock_Corto_Module_Bindings_VerificationException::class);
+        $restored->assertRestored();
+    }
+
     public function test_attribute_value_types_survive_serialization()
     {
         $decorator = EngineBlock_Test_Saml2_MessageFixtures::annotatedResponse();
@@ -147,6 +171,10 @@ class EngineBlock_Test_Saml2_ResponseAnnotationDecoratorTest extends TestCase
         );
         $restored = new EngineBlock_Saml2_ResponseAnnotationDecorator(EngineBlock_Test_Saml2_MessageFixtures::response());
         $restored->__unserialize($state);
+
+        $this->assertTrue($restored->isRestoredFromForeignState());
+        $this->assertJson((string) $restored);
+        $this->assertTrue(unserialize(serialize($restored))->isRestoredFromForeignState());
 
         $this->expectException(EngineBlock_Corto_Module_Services_SessionLostException::class);
         $restored->assertRestored();

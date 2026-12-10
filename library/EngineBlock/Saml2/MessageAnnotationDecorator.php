@@ -256,9 +256,14 @@ abstract class EngineBlock_Saml2_MessageAnnotationDecorator
      */
     abstract protected function restoreMessage(string $xml): AbstractMessage;
 
+    protected function canSerializeMessage(): bool
+    {
+        return !$this->stale && $this->restoreFailure === null;
+    }
+
     protected function serializeMessageState(): array
     {
-        if ($this->stale || $this->restoreFailure !== null) {
+        if (!$this->canSerializeMessage()) {
             return ['_format' => null];
         }
 
@@ -307,7 +312,7 @@ abstract class EngineBlock_Saml2_MessageAnnotationDecorator
     {
         $vars = get_object_vars($this);
         unset($vars['stale'], $vars['restoreFailure']);
-        $vars['sspMessage'] = $this->sspMessage instanceof AbstractMessage ? $this->toXml() : null;
+        $vars['sspMessage'] = $this->sspMessage instanceof AbstractMessage ? Saml2Value::toXmlString($this->sspMessage) : null;
 
         foreach ($vars as $name => $value) {
             if ($value instanceof self) {
