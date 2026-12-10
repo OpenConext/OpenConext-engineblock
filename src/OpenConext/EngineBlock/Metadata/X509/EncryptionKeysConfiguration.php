@@ -19,6 +19,7 @@
 namespace OpenConext\EngineBlock\Metadata\X509;
 
 use OpenConext\EngineBlockBundle\Exception\UnknownKeyIdException;
+use SensitiveParameter;
 
 /**
  * The validated encryption_keys parameter: EngineBlock's key pairs by key ID, each with an explicit backend.
@@ -47,7 +48,7 @@ final class EncryptionKeysConfiguration
 
     private const array KEY_FIELDS = ['backend', 'publicFile', 'privateFile', 'agent'];
     private const array AGENT_FIELDS = ['key', 'token', 'operations'];
-    private const string AGENT_KEY_NAME_PATTERN = '/^[a-zA-Z0-9_-]{1,64}$/';
+    private const string AGENT_KEY_NAME_PATTERN = '/^[a-zA-Z0-9_-]{1,64}$/D';
 
     /**
      * @param array<string, ConfiguredKey> $keys
@@ -60,7 +61,7 @@ final class EncryptionKeysConfiguration
      * @param bool $agentTokensRequired False for the compiled encryption_keys parameter, from which tokens are removed
      * @throws InvalidEncryptionKeyConfigurationException
      */
-    public static function fromArray(mixed $configuration, bool $agentTokensRequired = true): self
+    public static function fromArray(#[SensitiveParameter] mixed $configuration, bool $agentTokensRequired = true): self
     {
         if (!is_array($configuration) || $configuration === []) {
             throw new InvalidEncryptionKeyConfigurationException('The "encryption_keys" parameter must configure at least one key');
@@ -93,7 +94,7 @@ final class EncryptionKeysConfiguration
      * @param array<mixed> $configuration A configuration accepted by fromArray()
      * @return array<mixed>
      */
-    public static function withoutAgentTokens(array $configuration): array
+    public static function withoutAgentTokens(#[SensitiveParameter] array $configuration): array
     {
         foreach ($configuration as $keyId => $keyConfiguration) {
             if (is_array($keyConfiguration) && is_array($keyConfiguration['agent'] ?? null)) {
@@ -140,8 +141,11 @@ final class EncryptionKeysConfiguration
         return false;
     }
 
-    private static function parseKey(string $keyId, mixed $configuration, bool $agentTokensRequired): ConfiguredKey
-    {
+    private static function parseKey(
+        string $keyId,
+        #[SensitiveParameter] mixed $configuration,
+        bool $agentTokensRequired
+    ): ConfiguredKey {
         $path = sprintf('encryption_keys.%s', $keyId);
         if (!is_array($configuration)) {
             throw new InvalidEncryptionKeyConfigurationException(sprintf('%s must be a mapping', $path));
@@ -169,8 +173,12 @@ final class EncryptionKeysConfiguration
         };
     }
 
-    private static function parseLocalKey(string $keyId, string $path, string $publicFile, array $configuration): ConfiguredKey
-    {
+    private static function parseLocalKey(
+        string $keyId,
+        string $path,
+        string $publicFile,
+        #[SensitiveParameter] array $configuration
+    ): ConfiguredKey {
         if (array_key_exists('agent', $configuration)) {
             throw new InvalidEncryptionKeyConfigurationException(
                 sprintf('%s.agent may only be set when %s.backend is "agent"', $path, $path)
@@ -188,7 +196,7 @@ final class EncryptionKeysConfiguration
         string $keyId,
         string $path,
         string $publicFile,
-        array $configuration,
+        #[SensitiveParameter] array $configuration,
         bool $tokenRequired
     ): ConfiguredKey {
         // Never configure both, so that an agent failure can never fall back to a local private key.
@@ -268,7 +276,7 @@ final class EncryptionKeysConfiguration
      *
      * @param array<string, ConfiguredKey> $keys
      */
-    private static function assertConsistentAgentKeys(array $keys): void
+    private static function assertConsistentAgentKeys(#[SensitiveParameter] array $keys): void
     {
         $byName = [];
         foreach ($keys as $key) {
@@ -295,8 +303,11 @@ final class EncryptionKeysConfiguration
      * @param array<mixed> $configuration
      * @param list<string> $knownFields
      */
-    private static function assertKnownFields(string $path, array $configuration, array $knownFields): void
-    {
+    private static function assertKnownFields(
+        string $path,
+        #[SensitiveParameter] array $configuration,
+        array $knownFields
+    ): void {
         $unknown = array_diff(array_map('strval', array_keys($configuration)), $knownFields);
         if ($unknown !== []) {
             throw new InvalidEncryptionKeyConfigurationException(
@@ -305,7 +316,7 @@ final class EncryptionKeysConfiguration
         }
     }
 
-    private static function requiredString(string $path, mixed $value): string
+    private static function requiredString(string $path, #[SensitiveParameter] mixed $value): string
     {
         if (!is_string($value) || $value === '') {
             throw new InvalidEncryptionKeyConfigurationException(sprintf('%s must be set', $path));

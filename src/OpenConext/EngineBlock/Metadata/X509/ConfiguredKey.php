@@ -67,6 +67,15 @@ final readonly class ConfiguredKey
         return new self($keyId, $publicFile, null, $agentKeyName, $agentToken, $operations);
     }
 
+    public function __debugInfo(): array
+    {
+        $fields = (array) $this;
+        if ($this->agentToken !== null) {
+            $fields["\0" . self::class . "\0agentToken"] = '[redacted]';
+        }
+        return $fields;
+    }
+
     public function usesPrivateKeyAgent(): bool
     {
         return $this->agentKeyName !== null;

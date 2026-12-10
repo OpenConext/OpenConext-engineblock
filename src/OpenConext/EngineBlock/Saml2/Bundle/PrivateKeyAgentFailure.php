@@ -18,6 +18,7 @@
 
 namespace OpenConext\EngineBlock\Saml2\Bundle;
 
+use ReflectionClass;
 use SimpleSAML\XMLSecurity\Exception\PrivateKeyAgentExceptionInterface;
 use Throwable;
 
@@ -43,9 +44,10 @@ final class PrivateKeyAgentFailure
 
     public static function describe(PrivateKeyAgentExceptionInterface $failure): string
     {
-        $class = $failure::class;
+        // An anonymous class name continues after a NUL byte with its source file path; keep only the part before it.
+        $class = strstr((new ReflectionClass($failure))->getShortName() . "\0", "\0", true);
         $message = $failure instanceof Throwable ? $failure->getMessage() : '';
 
-        return sprintf('%s: %s', substr($class, (int) strrpos($class, '\\') + 1), $message);
+        return sprintf('%s: %s', $class, $message);
     }
 }
