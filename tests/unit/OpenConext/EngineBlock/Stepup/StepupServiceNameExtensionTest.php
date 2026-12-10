@@ -136,6 +136,53 @@ class StepupServiceNameExtensionTest extends TestCase
         $this->assertSame('My Service EN', $nodes->item(0)->textContent);
     }
 
+    public function testMissingEnglishNameFallsBackToConfiguredDutchDefault(): void
+    {
+        $sp = $this->spWithNames('', 'Mijn Service NL');
+        $request = new AuthnRequest();
+
+        StepupServiceNameExtension::add($request, $sp, 'en', 'nl', ['en', 'nl']);
+
+        $nodes = $this->queryXpath($request, './/mdui:DisplayName[@xml:lang="nl"]');
+        $this->assertSame(1, $nodes->length);
+        $this->assertSame('Mijn Service NL', $nodes->item(0)->textContent);
+    }
+
+    public function testUnsupportedLocaleFallsBackToConfiguredDutchDefault(): void
+    {
+        $sp = $this->spWithMduiDisplayName('fr', 'Service français');
+        $sp->nameNl = 'Mijn Service NL';
+        $request = new AuthnRequest();
+
+        StepupServiceNameExtension::add($request, $sp, 'fr', 'nl', ['en', 'nl']);
+
+        $nodes = $this->queryXpath($request, './/mdui:DisplayName[@xml:lang="nl"]');
+        $this->assertSame(1, $nodes->length);
+        $this->assertSame('Mijn Service NL', $nodes->item(0)->textContent);
+    }
+
+    public function testConfiguredLocaleUsesItsMduiName(): void
+    {
+        $sp = $this->spWithMduiDisplayName('fr', 'Service français');
+        $request = new AuthnRequest();
+
+        StepupServiceNameExtension::add($request, $sp, 'fr', 'nl', ['fr', 'nl']);
+
+        $nodes = $this->queryXpath($request, './/mdui:DisplayName[@xml:lang="fr"]');
+        $this->assertSame(1, $nodes->length);
+        $this->assertSame('Service français', $nodes->item(0)->textContent);
+    }
+
+    public function testDoesNotFallBackToEnglishWhenConfiguredDefaultHasNoName(): void
+    {
+        $sp = $this->spWithNames('My Service EN');
+        $request = new AuthnRequest();
+
+        StepupServiceNameExtension::add($request, $sp, 'pt', 'nl', ['en', 'nl', 'pt']);
+
+        $this->assertArrayNotHasKey('mdui:UIInfo', $request->getExtensions());
+    }
+
     private function spWithNames(string $nameEn = '', string $nameNl = '', string $namePt = ''): ServiceProvider
     {
         $sp = new ServiceProvider('https://sp.example.org');
