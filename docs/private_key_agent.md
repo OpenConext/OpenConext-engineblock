@@ -43,7 +43,7 @@ parameters:
 
 - Container cache warmup requires neither private keys, certificates, nor bearer tokens. Tokens are resolved only when an agent operation runs.
 - Rebuild the container cache after changing a key's `backend`.
-- Once certificates and tokens are mounted, run:
+- Once certificates are mounted, run the following command to check certificate files, fingerprint uniqueness, and key mappings. Bearer tokens and agent connectivity are checked only when an agent operation runs.
 
   ```bash
   bin/console surfnet:saml:validate-private-key-agent
