@@ -156,9 +156,10 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
             return $this;
         }
 
+        $requestId = $spRequest->getId();
+        $this->assertNoIssuerConflict($this->findRequestById($requestId), $spRequest);
         $requests = $session->get(self::SESSION_KEY_REQUESTS, []);
-        $this->assertNoIssuerConflict($requests[$spRequest->getId()] ?? null, $spRequest);
-        $requests[$spRequest->getId()] = $spRequest;
+        $requests[$requestId] = $spRequest;
         $session->set(self::SESSION_KEY_REQUESTS, $requests);
 
         return $this;
@@ -250,7 +251,7 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
         try {
             $session = $this->requestStack->getSession();
         } catch (SessionNotFoundException $exception) {
-            throw new EngineBlock_Corto_Module_Services_SessionLostException('Session lost', 0, $exception);
+            throw new EngineBlock_Corto_Module_Services_SessionLostException('Session lost', EngineBlock_Exception::CODE_NOTICE, $exception);
         }
 
         $pending = $session->get(self::SESSION_KEY_PENDING, []);

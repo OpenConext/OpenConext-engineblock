@@ -51,6 +51,32 @@ class EngineBlock_Test_Saml2_AuthnRequestSessionRepositoryTest extends TestCase
         return $request;
     }
 
+    public function test_consuming_without_a_session_reports_notice_severity(): void
+    {
+        $repo = new EngineBlock_Saml2_AuthnRequestSessionRepository(new RequestStack());
+
+        try {
+            $repo->consumePendingRequest('_idp', 'https://idp', 'https://engine/acs', 1001);
+            self::fail('Expected session-lost feedback');
+        } catch (EngineBlock_Corto_Module_Services_SessionLostException $exception) {
+            self::assertSame(EngineBlock_Exception::CODE_NOTICE, $exception->getSeverity());
+            self::assertInstanceOf(SessionNotFoundException::class, $exception->getPrevious());
+        }
+    }
+
+    public function test_store_rejects_an_existing_request_from_a_removed_class(): void
+    {
+        $legacy = unserialize('O:21:"SAML2_Removed_Message":0:{}');
+        $this->session->set('SAMLRequest', ['_old' => $legacy]);
+
+        $this->expectException(EngineBlock_Corto_Module_Services_SessionLostException::class);
+        try {
+            $this->repo->store($this->makeRequest('_old'));
+        } finally {
+            self::assertSame($legacy, $this->session->get('SAMLRequest')['_old']);
+        }
+    }
+
     public function test_store_saves_request(): void
     {
         $request = $this->makeRequest('_sp-request-A');
