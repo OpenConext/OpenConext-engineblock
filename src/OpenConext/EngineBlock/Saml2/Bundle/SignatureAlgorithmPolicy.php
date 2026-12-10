@@ -81,7 +81,7 @@ final class SignatureAlgorithmPolicy
     public static function blacklist(): array
     {
         return array_values(
-            ContainerSingleton::getInstance()->getBlacklistedEncryptionAlgorithms()
+            ContainerSingleton::getInstance()->getBlacklistedSignatureAlgorithms()
                 ?? SignatureAlgorithmFactory::DEFAULT_BLACKLIST
         );
     }

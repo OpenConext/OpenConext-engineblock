@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "86ebca23a90f2727a89d08c5062f5904",
+    "content-hash": "2cfa7a3a3bc0bf2c5c028aed9a71e1e2",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -3028,16 +3028,16 @@
         },
         {
             "name": "simplesamlphp/saml2",
-            "version": "v7.0.0-rc4",
+            "version": "v7.0.0-rc6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/simplesamlphp/saml2.git",
-                "reference": "8029e32789ab1df945f690fc2c0f64b33f7ca5f6"
+                "reference": "9b1b13411bb7e156219d6ef55fb4ceb10c3e7951"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/simplesamlphp/saml2/zipball/8029e32789ab1df945f690fc2c0f64b33f7ca5f6",
-                "reference": "8029e32789ab1df945f690fc2c0f64b33f7ca5f6",
+                "url": "https://api.github.com/repos/simplesamlphp/saml2/zipball/9b1b13411bb7e156219d6ef55fb4ceb10c3e7951",
+                "reference": "9b1b13411bb7e156219d6ef55fb4ceb10c3e7951",
                 "shasum": ""
             },
             "require": {
@@ -3099,9 +3099,9 @@
             "description": "SAML2 PHP library from SimpleSAMLphp",
             "support": {
                 "issues": "https://github.com/simplesamlphp/saml2/issues",
-                "source": "https://github.com/simplesamlphp/saml2/tree/v7.0.0-rc4"
+                "source": "https://github.com/simplesamlphp/saml2/tree/v7.0.0-rc6"
             },
-            "time": "2026-10-23T18:12:37+00:00"
+            "time": "2026-11-24T22:17:49+00:00"
         },
         {
             "name": "simplesamlphp/xml-common",
@@ -3177,16 +3177,16 @@
         },
         {
             "name": "simplesamlphp/xml-security",
-            "version": "v3.1.0",
+            "version": "v3.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/simplesamlphp/xml-security.git",
-                "reference": "1ccb48dfb58f560d3e443016257b271c4f5124a6"
+                "reference": "3372c0e429b76452223341eb4b8f86c1805c99a9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/simplesamlphp/xml-security/zipball/1ccb48dfb58f560d3e443016257b271c4f5124a6",
-                "reference": "1ccb48dfb58f560d3e443016257b271c4f5124a6",
+                "url": "https://api.github.com/repos/simplesamlphp/xml-security/zipball/3372c0e429b76452223341eb4b8f86c1805c99a9",
+                "reference": "3372c0e429b76452223341eb4b8f86c1805c99a9",
                 "shasum": ""
             },
             "require": {
@@ -3245,9 +3245,9 @@
             ],
             "support": {
                 "issues": "https://github.com/simplesamlphp/xml-security/issues",
-                "source": "https://github.com/simplesamlphp/xml-security/tree/v3.1.0"
+                "source": "https://github.com/simplesamlphp/xml-security/tree/v3.1.1"
             },
-            "time": "2026-10-06T18:41:13+00:00"
+            "time": "2026-11-21T19:34:53+00:00"
         },
         {
             "name": "simplesamlphp/xml-soap",
@@ -3308,12 +3308,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/PeterRamotowski/Stepup-saml-bundle.git",
-                "reference": "8b5aff2debb883fb940f53eea049a3ed7fbea69a"
+                "reference": "04a78b719924f4a7d356c96525a43577d0024a70"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/PeterRamotowski/Stepup-saml-bundle/zipball/8b5aff2debb883fb940f53eea049a3ed7fbea69a",
-                "reference": "8b5aff2debb883fb940f53eea049a3ed7fbea69a",
+                "url": "https://api.github.com/repos/PeterRamotowski/Stepup-saml-bundle/zipball/04a78b719924f4a7d356c96525a43577d0024a70",
+                "reference": "04a78b719924f4a7d356c96525a43577d0024a70",
                 "shasum": ""
             },
             "require": {
@@ -3323,9 +3323,9 @@
                 "php": "^8.5",
                 "psr/clock": "^1.0",
                 "psr/log": "^3.0",
-                "simplesamlphp/saml2": "^7.0.0-rc4",
+                "simplesamlphp/saml2": "^7.0.0-rc6",
                 "simplesamlphp/xml-common": "^3.0",
-                "simplesamlphp/xml-security": "^3.1",
+                "simplesamlphp/xml-security": "~3.1.1",
                 "symfony/clock": "^6.4|^7.4",
                 "symfony/dependency-injection": "^6.3|^7.0",
                 "symfony/framework-bundle": "^6.4|^7.4",
@@ -3429,7 +3429,7 @@
             "support": {
                 "source": "https://github.com/PeterRamotowski/Stepup-saml-bundle/tree/feature/saml2-v7-pka"
             },
-            "time": "2026-11-18T10:09:45+00:00"
+            "time": "2026-12-10T09:07:45+00:00"
         },
         {
             "name": "symfony/asset",

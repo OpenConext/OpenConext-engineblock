@@ -45,10 +45,10 @@
         "pimple/pimple": "^3.6",
         "ramsey/uuid": "^4.9.1",
         "simplesamlphp/assert": "^3.0",
-        "simplesamlphp/saml2": "7.0.0-rc4",
+        "simplesamlphp/saml2": "7.0.0-rc6",
         "simplesamlphp/xml-common": "^3.0",
         "simplesamlphp/xml-security": "^3.1",
-        "surfnet/stepup-saml-bundle": "dev-feature/saml2-v7-pka#8b5aff2debb883fb940f53eea049a3ed7fbea69a",
+        "surfnet/stepup-saml-bundle": "dev-feature/saml2-v7-pka#04a78b719924f4a7d356c96525a43577d0024a70",
         "symfony/asset": "^7.4",
         "symfony/console": "^7.4",
         "symfony/dotenv": "^7.4",
@@ -155,9 +155,6 @@
         "patches": {
             "phrity/websocket": {
                 "PHP 8.5: fix implicit nullable param in ConnectionException": "patches/phrity-websocket-php85-nullable.patch"
-            },
-            "simplesamlphp/saml2": {
-                "7.0.0-rc4: map typed attribute values to existing xml-common schema types": "patches/simplesamlphp-saml2-7.0.0-rc4-typed-attribute-values.patch"
             }
         },
         "symfony": {
