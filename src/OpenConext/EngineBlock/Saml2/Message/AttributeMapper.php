@@ -95,7 +95,11 @@ final class AttributeMapper
 
         $result = [];
         foreach ($attributes as $name => $values) {
+            $values = array_values((array) $values);
             $types = $valueTypes[$name] ?? null;
+            if (is_array($types)) {
+                $types = array_values($types);
+            }
             if (is_array($types) && count($types) !== count($values)) {
                 throw new InvalidArgumentException(
                     sprintf('Number of value types does not match the number of values of attribute "%s"', $name)
@@ -103,7 +107,7 @@ final class AttributeMapper
             }
 
             $attributeValues = [];
-            foreach (array_values((array) $values) as $index => $value) {
+            foreach ($values as $index => $value) {
                 $type = is_array($types) ? $types[$index] : $types;
                 $attributeValues[] = self::toAttributeValue($value, $type);
             }
@@ -150,7 +154,7 @@ final class AttributeMapper
         if ($type === null || $type === '') {
             $type = is_int($value) ? 'xs:integer' : 'xs:string';
         }
-        $value = (string) $value;
+        $value = is_bool($value) ? var_export($value, true) : (string) $value;
 
         $localName = str_contains($type, ':') ? substr($type, strpos($type, ':') + 1) : $type;
         if ($localName === 'string') {
