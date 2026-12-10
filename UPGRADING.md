@@ -67,6 +67,8 @@ Before upgrading, you can identify affected entities in your current deployment:
 
 - **SPs signing AuthnRequests (and their signature algorithm):** search EngineBlock logs for
   `Received signed AuthnRequest from Issuer "…" with signature method algorithm "…"`.
+- **IdPs signing Responses or Assertions with RSA-SHA1:** search EngineBlock logs for entries containing both
+  `Received Assertion from Issuer` and `xmldsig#rsa-sha1`. The entry lists the algorithm for each signature.
 - **Entities configured with RSA-SHA1 outgoing signing:**
   ```sql
   SELECT type, entity_id
