@@ -22,6 +22,7 @@ use DateTime;
 use EngineBlock_ApplicationSingleton;
 use EngineBlock_Saml2_AuthnRequestAnnotationDecorator;
 use EngineBlock_Saml2_ResponseAnnotationDecorator;
+use InvalidArgumentException;
 use LogicException;
 use OpenConext\EngineBlock\Saml2\Message\Saml2Value;
 use OpenConext\EngineBlockFunctionalTestingBundle\Fixtures\FunctionalTestingStepupGatewayMockConfiguration;
@@ -406,9 +407,13 @@ class MockStepupGateway
      */
     private function createAuthenticationStatement($authnContextClassRef): AuthnStatement
     {
+        if (!is_string($authnContextClassRef) || $authnContextClassRef === '') {
+            throw new InvalidArgumentException('Missing Stepup authentication context class reference.');
+        }
+
         return new AuthnStatement(
             new AuthnContext(
-                $authnContextClassRef ? new AuthnContextClassRef(SAMLAnyURIValue::fromString($authnContextClassRef)) : null,
+                new AuthnContextClassRef(SAMLAnyURIValue::fromString($authnContextClassRef)),
                 null,
                 null,
                 [

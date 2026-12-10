@@ -23,7 +23,6 @@ use LogicException;
 use OpenConext\EngineBlock\Exception\RuntimeException;
 use OpenConext\EngineBlock\Saml2\Bundle\Exception\UnsupportedSignatureAlgorithmException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -41,7 +40,6 @@ use Surfnet\SamlBundle\PrivateKeyAgent\AlgorithmRegistrar;
 use Surfnet\SamlBundle\SAML2\BridgeContainer;
 use Symfony\Component\Clock\MockClock;
 
-#[RequiresMethod(AlgorithmRegistrar::class, 'register')]
 class SignerFactoryTest extends TestCase
 {
     private const RSA_SHA256 = 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256';
@@ -83,6 +81,17 @@ class SignerFactoryTest extends TestCase
 
         self::assertSame($algorithm, $signer->getAlgorithmId());
         self::assertTrue($this->verifies($algorithm, $keyPair->certificate(), $signer->sign('message'), 'message'));
+    }
+
+    #[Test]
+    public function localKeySignsLocallyWhileAnAgentIsRegistered(): void
+    {
+        $agentCalls = $this->registerAgent(GeneratedKeyPair::named('agent')->privateKey(), [self::RSA_SHA384]);
+        $local = GeneratedKeyPair::named('local');
+        $signature = (new SignerFactory())->forLocalKey($local->privateKey(), self::RSA_SHA384)->sign('message');
+
+        self::assertTrue($this->verifies(self::RSA_SHA384, $local->certificate(), $signature, 'message'));
+        self::assertCount(0, $agentCalls);
     }
 
     #[Test]

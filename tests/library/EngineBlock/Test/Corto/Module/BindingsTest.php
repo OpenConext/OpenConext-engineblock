@@ -64,9 +64,11 @@ use SimpleSAML\SAML2\XML\samlp\Response;
 use SimpleSAML\XML\DOMDocumentFactory;
 use SimpleSAML\XMLSecurity\Alg\Signature\SignatureAlgorithmFactory;
 use SimpleSAML\XMLSecurity\Constants as XmlSecurityConstants;
+use SimpleSAML\XMLSecurity\XML\ds\KeyInfo;
 use Surfnet\SamlBundle\PrivateKeyAgent\AlgorithmRegistrar;
 use Surfnet\SamlBundle\SAML2\BridgeContainer;
 use Surfnet\SamlBundle\SAML2\Response\AgentAssertionDecrypter;
+use Surfnet\SamlBundle\SAML2\Response\Validation\SessionNotOnOrAfter;
 use Surfnet\SamlBundle\SAML2\Response\AssertionDecrypter;
 use Surfnet\SamlBundle\SAML2\Response\LocalAssertionDecrypter;
 use Surfnet\SamlBundle\SAML2\Response\ResponseProcessor;
@@ -106,6 +108,8 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
 
     private $originalDiContainer;
 
+    private ?DiContainerRuntime $originalRuntime;
+
     private $mfaHelper;
 
     public function setUp(): void
@@ -131,6 +135,8 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->originalHttpRequest = EngineBlock_ApplicationSingleton::getInstance()->getHttpRequest();
         $this->originalDiContainer = EngineBlock_ApplicationSingleton::getInstance()->getDiContainer();
 
+        $this->originalRuntime = (new ReflectionProperty(EngineBlock_ApplicationSingleton::class, '_diContainerRuntime'))
+            ->getValue(EngineBlock_ApplicationSingleton::getInstance());
         $this->installRuntime($this->createStub(Twig\Environment::class));
 
         $this->bindings = new EngineBlock_Corto_Module_Bindings($this->proxyServer);
@@ -142,6 +148,8 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         ContainerSingleton::setContainer($this->originalSamlContainer);
         EngineBlock_ApplicationSingleton::getInstance()->setHttpRequest($this->originalHttpRequest);
         $this->setDiContainer($this->originalDiContainer);
+        (new ReflectionProperty(EngineBlock_ApplicationSingleton::class, '_diContainerRuntime'))
+            ->setValue(EngineBlock_ApplicationSingleton::getInstance(), $this->originalRuntime);
     }
 
     public function testResponseRedirectIsNotSupported()
@@ -181,6 +189,16 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->assertEquals(
             'Received an assertion that has expired. Check clock synchronization on IdP and SP.',
             $result->getErrors()[1]
+        );
+
+        // The bundle's validator, as registered by its ResponseProcessor; saml2's own never reports this error.
+        $expired = $this->documentElement($this->assertionXml());
+        $expired->getElementsByTagNameNS(Constants::NS_SAML, 'AuthnStatement')->item(0)
+            ->setAttribute('SessionNotOnOrAfter', '2026-11-04T11:00:00Z');
+        (new SessionNotOnOrAfter())->validate(Assertion::fromXML($expired), $result);
+        $this->assertEquals(
+            'Received an assertion with a session that has expired. Check clock synchronization on IdP and SP.',
+            $result->getErrors()[2]
         );
     }
 
@@ -468,14 +486,14 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->assertSame('http://www.w3.org/2000/09/xmldsig#', $issuer->nextElementSibling->namespaceURI);
     }
 
-    private function installRuntime(Twig\Environment $twig): void
+    private function installRuntime(Twig\Environment $twig, ?FeedbackStateHelperInterface $feedback = null): void
     {
         \EngineBlock_ApplicationSingleton::getInstance()->setDiContainerRuntime(new DiContainerRuntime(
             $twig,
             $this->createStub(WayfRenderer::class),
             $this->createStub(CorrelationIdServiceInterface::class),
             new CurrentCorrelationId(),
-            $this->createStub(FeedbackStateHelperInterface::class),
+            $feedback ?? $this->createStub(FeedbackStateHelperInterface::class),
             $this->createStub(FeedbackInfoCollectorInterface::class),
             $this->createStub(LoginLogger::class),
             new RememberedIdpCookie(
@@ -707,6 +725,46 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->assertSame('state', $request->getRelayState());
     }
 
+    #[DataProvider('rejectedSignedRequestProvider')]
+    public function testRejectedSignedRequestCannotStartOrPublishAFlow(bool $validSignature): void
+    {
+        $this->useServiceProvider(['sp'], requestsMustBeSigned: true);
+        $signer = $validSignature ? 'sp' : 'other';
+        $this->postMessage('SAMLRequest', $this->signedAuthnRequestXml($this->authnRequestXml(), $signer));
+
+        $feedback = $this->createMock(FeedbackStateHelperInterface::class);
+        $feedback->expects(self::never())->method('startNewFlow');
+        $this->installRuntime($this->createStub(Twig\Environment::class), $feedback);
+
+        $repository = $this->createMock(EngineBlock_Saml2_AuthnRequestSessionRepository::class);
+        if ($validSignature) {
+            $repository->expects(self::once())->method('assertRequestIdNotUsedByOtherIssuer')
+                ->with(self::callback(static fn ($request) => $request->wasSigned()))
+                ->willThrowException(new EngineBlock_Corto_Module_Bindings_Exception('Request ID already in use'));
+            $this->expectExceptionMessage('Request ID already in use');
+        } else {
+            $repository->expects(self::never())->method('assertRequestIdNotUsedByOtherIssuer');
+            $this->expectExceptionMessage('the signature could not be verified');
+        }
+        $container = (new ReflectionProperty(EngineBlock_Application_DiContainer::class, 'container'))
+            ->getValue($this->originalDiContainer);
+        $di = Phake::partialMock(get_class($this->originalDiContainer), $container);
+        Phake::when($di)->getAuthnRequestSessionRepository()->thenReturn($repository);
+        $this->setDiContainer($di);
+
+        $this->expectException(EngineBlock_Corto_Module_Bindings_Exception::class);
+        try {
+            $this->bindings->receiveRequest();
+        } finally {
+            Phake::verify($this->proxyServer, Phake::never())->setReceivedRequest(Phake::anyParameters());
+        }
+    }
+
+    public static function rejectedSignedRequestProvider(): array
+    {
+        return ['verified request with conflicting ID' => [true], 'invalid signature' => [false]];
+    }
+
     public function testSignedPostRequestFromAnUnconfiguredKeyIsRejected()
     {
         $this->useServiceProvider(['sp'], requestsMustBeSigned: true);
@@ -848,10 +906,19 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->bindings->receiveResponse(self::EB_SP_ENTITY_ID, self::ACS);
     }
 
+    public function testResponseNamingAnUnknownSigningCertificateIsRejected(): void
+    {
+        $this->useIdentityProvider();
+        $xml = $this->signedResponseXml($this->responseXml(), 'idp', certificateName: 'other');
+        $this->postMessage('SAMLResponse', $xml);
+        $this->expectException(EngineBlock_Corto_Exception_UnknownIdentityProviderSigningKey::class);
+        $this->bindings->receiveResponse(self::EB_SP_ENTITY_ID, self::ACS);
+    }
+
     public function testSignedResponseYieldsTheVerifiedEnvelopeAndValidatedAssertion()
     {
         $this->useIdentityProvider();
-        $this->postMessage('SAMLResponse', $this->signedResponseXml($this->responseXml(), 'idp', self::RSA_SHA512), 'state');
+        $this->postMessage('SAMLResponse', $this->signedResponseXml($this->responseXml(), 'idp', self::RSA_SHA512, 'idp'), 'state');
 
         $response = $this->bindings->receiveResponse(self::EB_SP_ENTITY_ID, self::ACS);
 
@@ -1268,6 +1335,35 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         ];
     }
 
+    public function testRedirectAgentFailurePreventsRedirectAndRedactsTheCause(): void
+    {
+        $agent = $this->useAgentKeys();
+        $agent->beUnreachable();
+        $request = EngineBlock_Test_Saml2_MessageFixtures::annotatedAuthnRequest(['destination' => 'https://idp.example.com/sso']);
+        $request->setDeliverByBinding(Constants::BINDING_HTTP_REDIRECT);
+
+        try {
+            $this->bindings->send($request, new IdentityProvider(self::IDP_ENTITY_ID, requestsMustBeSigned: true));
+            self::fail('Expected the redirect signature to fail');
+        } catch (EngineBlock_Corto_Module_Bindings_Exception $exception) {
+            self::assertStringContainsString('AgentUnavailableException: Agent is unreachable.', $exception->getMessage());
+            self::assertNull($exception->getPrevious());
+        }
+        self::assertCount(1, $agent->requests);
+        Phake::verify($this->proxyServer, Phake::never())->redirect(Phake::anyParameters());
+    }
+
+    public function testForbiddenOutgoingSignatureMethodIdentifiesTheRemoteEntity(): void
+    {
+        $response = $this->createPostResponse();
+        $response->setDeliverByBinding(Constants::BINDING_HTTP_POST);
+        $sp = new ServiceProvider(self::SP_ENTITY_ID, signatureMethod: self::RSA_SHA1);
+
+        $this->expectException(EngineBlock_Corto_Module_Bindings_UnsupportedSignatureMethodException::class);
+        $this->expectExceptionMessage(sprintf('The signature method %s configured for entity "%s" is not supported for signing', self::RSA_SHA1, self::SP_ENTITY_ID));
+        $this->bindings->send($response, $sp);
+    }
+
     public function testAgentSigningFailureSendsNothingAndKeepsOnlyARedactedDiagnostic()
     {
         $agent = $this->useAgentKeys();
@@ -1357,6 +1453,34 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
 
         $this->assertSame('john-doe', $response->getNameIdValue());
         $this->assertSame(['eb-default'], $agent->keysUsedFor('decrypt'));
+    }
+
+    #[DataProvider('unsupportedAgentKeyTransportProvider')]
+    public function testUnsupportedKeyTransportIsRejectedBeforeCallingTheAgent(string $algorithm, string $parameters, string $reason): void
+    {
+        $agent = $this->useAgentKeys();
+        $key = sprintf('<xenc:EncryptedKey><xenc:EncryptionMethod Algorithm="%s">%s</xenc:EncryptionMethod></xenc:EncryptedKey>', $algorithm, $parameters);
+        $response = $this->responseXml(assertions: $this->encryptedAssertionXml($key, ''));
+        $this->postMessage('SAMLResponse', $response);
+
+        $this->expectException(EngineBlock_Corto_Module_Bindings_VerificationException::class);
+        $this->expectExceptionMessage($reason);
+        try {
+            $this->bindings->receiveResponse(self::EB_SP_ENTITY_ID, self::ACS);
+        } finally {
+            self::assertSame([], $agent->requests);
+        }
+    }
+
+    public static function unsupportedAgentKeyTransportProvider(): array
+    {
+        $oaep = XmlSecurityConstants::KEY_TRANSPORT_OAEP;
+        $missingParameter = 'requires explicit DigestMethod and MGF';
+        return [
+            'RSA 1.5' => ['http://www.w3.org/2001/04/xmlenc#rsa-1_5', '', 'is not supported with the private key agent'],
+            'OAEP digest only' => [$oaep, '<ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>', $missingParameter],
+            'OAEP MGF only' => [$oaep, '<MGF xmlns="http://www.w3.org/2009/xmlenc11#" Algorithm="http://www.w3.org/2009/xmlenc11#mgf1sha256"/>', $missingParameter],
+        ];
     }
 
     public function testParameterlessRsaOaepIsRejectedBeforeAnAgentCall()
@@ -1451,7 +1575,7 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $logger = new NullLogger();
         $decrypter = new AgentAssertionDecrypter(
             new LocalAssertionDecrypter(new PrivateKeyLoader()),
-            static fn () => DefaultKeyDecryptionKeyMap::create($encryptionKeys),
+            static fn () => DefaultKeyDecryptionKeyMap::create(EncryptionKeysConfiguration::withoutAgentTokens($encryptionKeys)),
             $logger
         );
         $processor = $this->createResponseProcessor(new SignatureAlgorithmPolicy([]), $decrypter);
@@ -1657,11 +1781,21 @@ XML;
         return $this->saveXml($assertion->toXML());
     }
 
-    private function signedResponseXml(string $xml, string $signer, string $algorithm = self::RSA_SHA256): string
-    {
+    private function signedResponseXml(
+        string $xml,
+        string $signer,
+        string $algorithm = self::RSA_SHA256,
+        ?string $certificateName = null
+    ): string {
         $response = Response::fromXML($this->documentElement($xml));
+        $keyInfo = $certificateName === null ? null : KeyInfo::fromXML($this->documentElement(sprintf(
+            '<ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:X509Data>'
+            . '<ds:X509Certificate>%s</ds:X509Certificate></ds:X509Data></ds:KeyInfo>',
+            GeneratedKeyPair::named($certificateName)->certificateData()
+        )));
         $response->sign(
-            (new SignatureAlgorithmFactory([]))->getAlgorithm($algorithm, GeneratedKeyPair::named($signer)->privateKey())
+            (new SignatureAlgorithmFactory([]))->getAlgorithm($algorithm, GeneratedKeyPair::named($signer)->privateKey()),
+            keyInfo: $keyInfo
         );
 
         return $this->saveXml($response->toXML());

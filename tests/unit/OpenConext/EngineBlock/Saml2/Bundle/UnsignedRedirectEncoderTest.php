@@ -19,7 +19,6 @@
 namespace OpenConext\EngineBlock\Saml2\Bundle;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\SAML2\XML\samlp\AuthnRequest as SAML2AuthnRequest;
@@ -28,7 +27,6 @@ use SimpleSAML\XMLSecurity\Alg\Signature\SignatureAlgorithmInterface;
 use Surfnet\SamlBundle\Http\ReceivedAuthnRequestQueryString;
 use Surfnet\SamlBundle\SAML2\AuthnRequest;
 
-#[RequiresMethod(AuthnRequest::class, 'getUnsignedXML')]
 class UnsignedRedirectEncoderTest extends TestCase
 {
     private const DESTINATION = 'https://idp.example.com/sso';

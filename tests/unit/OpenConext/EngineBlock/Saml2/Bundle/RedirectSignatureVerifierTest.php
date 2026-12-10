@@ -20,7 +20,6 @@ namespace OpenConext\EngineBlock\Saml2\Bundle;
 
 use OpenConext\EngineBlock\Saml2\Bundle\Exception\UnsupportedSignatureAlgorithmException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -30,7 +29,6 @@ use Surfnet\SamlBundle\Http\ReceivedAuthnRequestQueryString;
 use Surfnet\SamlBundle\SAML2\BridgeContainer;
 use Symfony\Component\Clock\MockClock;
 
-#[RequiresMethod(ReceivedAuthnRequestQueryString::class, 'getSignedRequestPayload')]
 class RedirectSignatureVerifierTest extends TestCase
 {
     private const RSA_SHA1 = 'http://www.w3.org/2000/09/xmldsig#rsa-sha1';

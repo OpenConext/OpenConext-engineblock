@@ -20,7 +20,6 @@ namespace OpenConext\EngineBlock\Saml2\Bundle;
 
 use OpenConext\EngineBlock\Saml2\Bundle\Exception\UnsupportedSignatureAlgorithmException;
 use OpenConext\EngineBlockFunctionalTestingBundle\Saml2\XmlSecurity;
-use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -44,7 +43,6 @@ use Surfnet\SamlBundle\SAML2\Response\LocalAssertionDecrypter;
 use Surfnet\SamlBundle\SAML2\Response\ResponseProcessor;
 use Symfony\Component\Clock\MockClock;
 
-#[RequiresMethod(ResponseProcessor::class, 'process')]
 class VerifiedResponseProcessorTest extends TestCase
 {
     private const RSA_SHA1 = 'http://www.w3.org/2000/09/xmldsig#rsa-sha1';

@@ -18,6 +18,7 @@
 
 namespace OpenConext\EngineBlock\Saml2\Bundle;
 
+use OpenConext\EngineBlock\Metadata\X509\EncryptionKeysConfiguration;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Surfnet\SamlBundle\PrivateKeyAgent\AgentOperation;
@@ -59,6 +60,28 @@ class DefaultKeyDecryptionKeyMapTest extends TestCase
 
         self::assertSame([], $local->certificatesFor(AgentOperation::DECRYPT));
         self::assertSame([], $signOnly->certificatesFor(AgentOperation::DECRYPT));
+    }
+
+    #[Test]
+    public function compiledKeysWithoutTokensStillSelectTheDefaultDecryptionCertificate(): void
+    {
+        $configuration = ['default' => self::agentKey('default', ['sign', 'decrypt'])];
+        $compiled = EncryptionKeysConfiguration::withoutAgentTokens($configuration);
+
+        self::assertArrayNotHasKey('token', $compiled['default']['agent']);
+        self::assertSame([self::fingerprint('default')], $this->decryptionFingerprints(DefaultKeyDecryptionKeyMap::create($compiled)));
+    }
+
+    #[Test]
+    public function aliasesForOneAgentKeyMergeTheirOperations(): void
+    {
+        $keys = EncryptionKeysConfiguration::fromArray([
+            'default' => self::agentKey('shared', ['sign', 'decrypt']),
+            'alias' => self::agentKey('shared', ['sign']),
+        ]);
+        $agentKeys = SamlBundleConfiguration::build($keys, [])['private_key_agent']['keys'];
+        self::assertSame(['eb-shared'], array_keys($agentKeys));
+        self::assertSame(['sign', 'decrypt'], $agentKeys['eb-shared']['operations']);
     }
 
     private function decryptionFingerprints(KeyMap $keyMap): array
