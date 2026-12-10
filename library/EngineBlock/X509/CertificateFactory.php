@@ -55,14 +55,14 @@ class EngineBlock_X509_CertificateFactory
      * @return EngineBlock_X509_Certificate
      * @throws EngineBlock_Exception
      */
-    public function fromString($x509CertificateContent)
+    public function fromString(#[SensitiveParameter] $x509CertificateContent)
     {
-        $opensslCertificate = openssl_x509_read($x509CertificateContent);
+        // Suppressed: the OpenSSL warning would carry the content as a trace argument.
+        $opensslCertificate = @openssl_x509_read($x509CertificateContent);
 
         if (!$opensslCertificate) {
-            throw new EngineBlock_Exception(
-                sprintf('Unable to read X.509 certificate from content: "%s"', $x509CertificateContent)
-            );
+            // Never quote the content: a misconfigured path may point at a private key or token.
+            throw new EngineBlock_Exception('Unable to read X.509 certificate.');
         }
 
         return new EngineBlock_X509_Certificate($opensslCertificate);
