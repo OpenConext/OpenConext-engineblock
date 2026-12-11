@@ -36,7 +36,7 @@ Security:
 * The SBS attributes response is now only accepted when SBS reports `msg` `authorized`. A response from an unexpected
   issuer is shown as a Stepup callout error instead of a generic verification error.
 
-## 7.3.4
+## 7.2.4
 Security:
 
 * A login in progress now stays bound to the Service Provider that started it. EngineBlock rejects an AuthnRequest
