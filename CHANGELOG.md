@@ -11,6 +11,11 @@ More information about our release strategy can be found in
 the [Development Guidelines](https://github.com/OpenConext/OpenConext-engineblock/wiki/Development-Guidelines#release-notes) on
 the EngineBlock wiki.
 
+
+## 7.2.3
+Containers:
+* Restore the `/authentication/proxy/idps-metadata` endpoint by making the Apache guardrails in the container image more specific
+
 ## 7.1.2
 Security:
 
