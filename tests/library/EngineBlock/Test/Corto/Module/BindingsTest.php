@@ -358,6 +358,44 @@ class EngineBlock_Test_Corto_Module_BindingsTest extends TestCase
         $this->checkIssueInstant(time(), 'SP', 'https://sp.example.edu');
     }
 
+    public function testResponseSignatureMethodsAreLogged()
+    {
+        $response = m::mock(Response::class);
+        $response->shouldReceive('isMessageConstructedWithSignature')->andReturn(true);
+        $response->shouldReceive('getSignatureMethod')->andReturn('http://www.w3.org/2000/09/xmldsig#rsa-sha1');
+
+        $logger = $this->mockLogger();
+        $logger->shouldReceive('notice')->once()->with(
+            'Received Response from Issuer "https://idp.example.edu" with Response signature method '
+            . '"http://www.w3.org/2000/09/xmldsig#rsa-sha1" and Assertion signature method "none"',
+            m::type('array')
+        );
+        $logger->shouldNotReceive('warning');
+
+        $this->logResponseSignatureMethods($response);
+    }
+
+    public function testFailureToReadResponseSignatureMethodsIsLoggedAndDoesNotInterruptTheLogin()
+    {
+        $response = m::mock(Response::class);
+        $response->shouldReceive('isMessageConstructedWithSignature')->andThrow(new RuntimeException('unreadable'));
+
+        $logger = $this->mockLogger();
+        $logger->shouldReceive('warning')->once()->with(
+            'Could not determine the signature methods of the Response from Issuer "https://idp.example.edu": unreadable',
+            m::type('array')
+        );
+        $logger->shouldNotReceive('notice');
+
+        $this->logResponseSignatureMethods($response);
+    }
+
+    private function logResponseSignatureMethods(Response $response): void
+    {
+        $method = new ReflectionMethod(EngineBlock_Corto_Module_Bindings::class, 'logResponseSignatureMethods');
+        $method->invoke($this->bindings, 'https://idp.example.edu', $response, null);
+    }
+
     private function mockLogger()
     {
         $logger = m::mock();

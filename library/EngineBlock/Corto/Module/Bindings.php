@@ -284,10 +284,22 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
      */
     private function logResponseSignatureMethods(string $idpEntityId, Response $response, $assertion): void
     {
-        $responseMethod = $response->isMessageConstructedWithSignature() ? $response->getSignatureMethod() : null;
-        $assertionMethod = $assertion instanceof \SAML2\Assertion && $assertion->wasSignedAtConstruction()
-            ? $assertion->getSignatureMethod()
-            : null;
+        try {
+            $responseMethod = $response->isMessageConstructedWithSignature() ? $response->getSignatureMethod() : null;
+            $assertionMethod = $assertion instanceof \SAML2\Assertion && $assertion->wasSignedAtConstruction()
+                ? $assertion->getSignatureMethod()
+                : null;
+        } catch (Throwable $exception) {
+            $this->_logger->warning(
+                sprintf(
+                    'Could not determine the signature methods of the Response from Issuer "%s": %s',
+                    $idpEntityId,
+                    $exception->getMessage()
+                ),
+                ['issuer' => $idpEntityId]
+            );
+            return;
+        }
 
         $this->_logger->notice(
             sprintf(
