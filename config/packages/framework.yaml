@@ -4,6 +4,8 @@ parameters:
     #   4102bffe58a9ecbce3c7c934e0aa8ece46efcf82/library/EngineBlock/Application/Bootstrapper.php#L242
     locale: en
     container.autowiring.strict_mode: true
+    session_cookie_name: engineblock_session_v7
+    saml_request_lifetime_seconds: 1800
 
     # This value is used as cache-buster, replaced by the release script
     asset_version: "#ASSET_VERSION#"
@@ -26,13 +28,15 @@ framework:
     trusted_hosts: ~
     handle_all_throwables: true
 
-    # Enables session support. Note that the session will ONLY be started if you read or write from it.
+    # The namespace listener opens sessions presented by cookie before controllers can read Corto state.
     # Remove or comment this section to explicitly disable session support.
     session:
         # ID of the service used for session storage
         # NULL means that Symfony uses PHP default session mechanism
         handler_id: null
         storage_factory_id: session.storage.factory.native
+        # See docs/session_cutover.md for cookie naming and session storage requirements.
+        name: '%session_cookie_name%'
         cookie_secure: true
         cookie_samesite: 'none'
 

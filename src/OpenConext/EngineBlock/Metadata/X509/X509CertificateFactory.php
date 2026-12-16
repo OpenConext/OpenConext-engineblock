@@ -20,6 +20,7 @@ namespace OpenConext\EngineBlock\Metadata\X509;
 
 use Exception;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Create an EngineBlock compatible X.509 Certificate object.
@@ -32,10 +33,11 @@ class X509CertificateFactory
      * @param string $filePath
      * @return X509Certificate
      * @throws RuntimeException
+     * @SuppressWarnings(PHPMD.ErrorControlOperator) A missing file is reported by the exception below.
      */
     public function fromFile($filePath)
     {
-        $pemString = file_get_contents($filePath);
+        $pemString = @file_get_contents($filePath);
 
         if (!$pemString) {
             throw new RuntimeException(sprintf('Unable to read file at path "%s".', $filePath));
@@ -46,7 +48,7 @@ class X509CertificateFactory
         } catch (Exception $e) {
             throw new RuntimeException(sprintf('File at "%s" does not contain a valid certificate.', $filePath), 0, $e);
         }
-        return $certificate;
+        return new X509Certificate($certificate->toResource(), $filePath);
     }
 
     /**
@@ -55,15 +57,15 @@ class X509CertificateFactory
      * @param string $x509CertificateContent
      * @return X509Certificate
      * @throws RuntimeException
+     * @SuppressWarnings(PHPMD.ErrorControlOperator) The OpenSSL warning would carry the content as a trace argument;
+     *                                               invalid content is reported by the exception below instead.
      */
-    public function fromString($x509CertificateContent)
+    public function fromString(#[SensitiveParameter] $x509CertificateContent)
     {
-        $opensslCertificate = openssl_x509_read($x509CertificateContent);
+        $opensslCertificate = @openssl_x509_read($x509CertificateContent);
 
         if (!$opensslCertificate) {
-            throw new RuntimeException(
-                sprintf('Unable to read X.509 certificate from content: "%s"', $x509CertificateContent)
-            );
+            throw new RuntimeException('Unable to read X.509 certificate.');
         }
 
         return new X509Certificate($opensslCertificate);

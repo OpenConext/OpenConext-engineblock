@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -39,19 +40,31 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
     private const string SESSION_KEY_LINKS    = 'SAMLRequestLinks';
     private const string SESSION_KEY_LINKED_REQUESTS = 'SAMLRequestLinkedRequests';
 
+    private const string SESSION_KEY_PENDING = 'SAMLRequestPending';
+
+    public const int REQUEST_LIFETIME_SECONDS = 1800;
+
     /**
      * @var RequestStack
      */
     private $requestStack;
 
-    public function __construct(RequestStack $requestStack)
-    {
+    public function __construct(
+        RequestStack $requestStack,
+        private readonly int $requestLifetimeSeconds = self::REQUEST_LIFETIME_SECONDS,
+        private readonly ?LoggerInterface $logger = null
+    ) {
+        if ($requestLifetimeSeconds <= 0) {
+            throw new InvalidArgumentException('saml_request_lifetime_seconds must be a positive integer');
+        }
         $this->requestStack = $requestStack;
     }
 
     /**
      * @param string $requestId
      * @return EngineBlock_Saml2_AuthnRequestAnnotationDecorator|null
+     * @throws EngineBlock_Corto_Module_Services_SessionLostException when the stored state is from another release
+     * @throws EngineBlock_Corto_Module_Bindings_VerificationException when the stored message cannot be decoded
      */
     public function findRequestById($requestId)
     {
@@ -61,7 +74,20 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
             return null;
         }
 
-        return $session->get(self::SESSION_KEY_REQUESTS, [])[$requestId] ?? null;
+        $request = $session->get(self::SESSION_KEY_REQUESTS, [])[$requestId] ?? null;
+        if ($request === null) {
+            return null;
+        }
+
+        // State that was not written by this release is never trusted; the flow restarts via session-lost feedback.
+        if (!$request instanceof EngineBlock_Saml2_AuthnRequestAnnotationDecorator) {
+            throw new EngineBlock_Corto_Module_Services_SessionLostException(
+                sprintf('Stored request "%s" is not readable by this release', $requestId)
+            );
+        }
+        $request->assertRestored();
+
+        return $request;
     }
 
     /**
@@ -83,6 +109,13 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
         return $session->get(self::SESSION_KEY_LINKS, [])[$requestId] ?? null;
     }
 
+    /**
+     * The SP request that was linked to the request EngineBlock sent to the IdP. Unlike findRequestById(), this
+     * lookup is keyed on the ID EngineBlock generated, so a later SP request that reuses an ID cannot replace it.
+     *
+     * @throws EngineBlock_Corto_Module_Services_SessionLostException when the stored state is from another release
+     * @throws EngineBlock_Corto_Module_Bindings_VerificationException when the stored message cannot be decoded
+     */
     public function findLinkedRequest(?string $requestId): ?EngineBlock_Saml2_AuthnRequestAnnotationDecorator
     {
         if (!$requestId) {
@@ -95,7 +128,20 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
             return null;
         }
 
-        return $session->get(self::SESSION_KEY_LINKED_REQUESTS, [])[$requestId] ?? null;
+        $request = $session->get(self::SESSION_KEY_LINKED_REQUESTS, [])[$requestId] ?? null;
+        if ($request === null) {
+            return null;
+        }
+
+        // State that was not written by this release is never trusted; the flow restarts via session-lost feedback.
+        if (!$request instanceof EngineBlock_Saml2_AuthnRequestAnnotationDecorator) {
+            throw new EngineBlock_Corto_Module_Services_SessionLostException(
+                sprintf('Linked request "%s" is not readable by this release', $requestId)
+            );
+        }
+        $request->assertRestored();
+
+        return $request;
     }
 
     /**
@@ -110,9 +156,10 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
             return $this;
         }
 
+        $requestId = $spRequest->getId();
+        $this->assertNoIssuerConflict($this->findRequestById($requestId), $spRequest);
         $requests = $session->get(self::SESSION_KEY_REQUESTS, []);
-        $this->assertNoIssuerConflict($requests[$spRequest->getId()] ?? null, $spRequest);
-        $requests[$spRequest->getId()] = $spRequest;
+        $requests[$requestId] = $spRequest;
         $session->set(self::SESSION_KEY_REQUESTS, $requests);
 
         return $this;
@@ -138,7 +185,7 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
             return;
         }
 
-        if ($existing->getIssuer()?->getValue() !== $new->getIssuer()?->getValue()
+        if ($existing->getIssuerValue() !== $new->getIssuerValue()
             || $this->getLastRequesterId($existing) !== $this->getLastRequesterId($new)
         ) {
             throw new EngineBlock_Corto_Module_Bindings_Exception(
@@ -161,7 +208,8 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
      */
     public function link(
         EngineBlock_Saml2_AuthnRequestAnnotationDecorator $fromRequest,
-        EngineBlock_Saml2_AuthnRequestAnnotationDecorator $toRequest
+        EngineBlock_Saml2_AuthnRequestAnnotationDecorator $toRequest,
+        ?string $identityProvider = null
     ) {
         try {
             $session = $this->requestStack->getSession();
@@ -177,6 +225,74 @@ class EngineBlock_Saml2_AuthnRequestSessionRepository
         $linkedRequests[$fromRequest->getId()] = $toRequest;
         $session->set(self::SESSION_KEY_LINKED_REQUESTS, $linkedRequests);
 
+        $issuedAt = $fromRequest->getIssueInstant();
+        $expirationCutoff = $issuedAt - $this->requestLifetimeSeconds;
+        $pending = array_filter(
+            $session->get(self::SESSION_KEY_PENDING, []),
+            static fn (mixed $context): bool => is_array($context)
+                && is_int($context['issuedAt'] ?? null)
+                && $context['issuedAt'] > $expirationCutoff
+        );
+        $pending[$fromRequest->getId()] = [
+            'identityProvider' => $identityProvider,
+            'assertionConsumerUrl' => $fromRequest->getAssertionConsumerServiceURL(),
+            'issuedAt' => $issuedAt,
+        ];
+        $session->set(self::SESSION_KEY_PENDING, $pending);
+
         return $this;
+    }
+
+    /**
+     * Consume a live request once, while keeping its SP link for subsequent consent/Stepup processing.
+     */
+    public function consumePendingRequest(string $requestId, string $identityProvider, string $destination, int $now): void
+    {
+        try {
+            $session = $this->requestStack->getSession();
+        } catch (SessionNotFoundException $exception) {
+            throw new EngineBlock_Corto_Module_Services_SessionLostException('Session lost', EngineBlock_Exception::CODE_NOTICE, $exception);
+        }
+
+        $pending = $session->get(self::SESSION_KEY_PENDING, []);
+        $context = $pending[$requestId] ?? null;
+        if (!is_array($context) || !is_int($context['issuedAt'] ?? null)) {
+            throw new EngineBlock_Corto_Module_Services_SessionLostException(
+                'The authentication request is no longer pending'
+            );
+        }
+
+        $elapsedSeconds = $now - $context['issuedAt'];
+        if ($elapsedSeconds >= $this->requestLifetimeSeconds) {
+            $this->logger?->notice(
+                'Pending authentication request expired before IdP response arrived',
+                [
+                    'request_id' => $requestId,
+                    'identity_provider' => $context['identityProvider'] ?? null,
+                    'elapsed_seconds' => $elapsedSeconds,
+                    'lifetime_seconds' => $this->requestLifetimeSeconds,
+                ]
+            );
+            throw new EngineBlock_Corto_Module_Services_SessionLostException(
+                'The authentication request has expired'
+            );
+        }
+
+        if ($context['issuedAt'] > $now + 60) {
+            throw new EngineBlock_Corto_Module_Services_SessionLostException(
+                'The authentication request is no longer pending or has expired'
+            );
+        }
+
+        if (($context['identityProvider'] ?? null) !== $identityProvider
+            || ($context['assertionConsumerUrl'] ?? null) !== $destination
+        ) {
+            throw new EngineBlock_Corto_Module_Bindings_VerificationException(
+                'The Response does not match the identity provider and ACS of the pending request'
+            );
+        }
+
+        unset($pending[$requestId]);
+        $session->set(self::SESSION_KEY_PENDING, $pending);
     }
 }

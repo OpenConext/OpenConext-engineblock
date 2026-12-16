@@ -1,5 +1,87 @@
 # UPGRADE NOTES
 
+## Unreleased
+
+EngineBlock now uses saml2 v7 for its SAML messages. Session state written by earlier releases cannot be used: users
+whose login moves to the new release must restart it.
+
+- Upgrade from 7.3.1, and roll back to 7.3.1 if needed. Earlier releases lack the security fix for
+  GHSA-753q-m5jf-v3m2, so rolling back past 7.3.1 reintroduces it.
+- Add `session_cookie_name` to `parameters.yaml`, suggested value: `engineblock_session_v7`. Earlier releases used the
+  fixed cookie name `main`.
+- The upgrade, a rollback and every roll forward require separate or purged session storage. The upgrade and every
+  roll forward use a fresh cookie name when switching all traffic at once. Deployments with isolated stores and
+  load-balancer draining can retain `main`. A rollback to 7.3.1 uses `main`. PHP deserializes session data before
+  EngineBlock can check it, so a new cookie name alone does not keep releases apart. See
+  [docs/session_cutover.md](docs/session_cutover.md).
+- **Attribute manipulations in Manage:** manipulations are evaluated on every login for that SP or IdP, so an error
+  fails all logins through that entity. Migrate affected manipulations **before** deploying so they work on both 7.3.1
+  and this release (required for blue/green deployments and rollbacks). The following constructions break:
+  1. Any `\SAML2\…` class or constant (`saml2` 4.x is removed), e.g. `new \SAML2\XML\saml\NameID()` or
+     `\SAML2\Constants::NAMEID_*`.
+  2. These methods no longer exist on `$responseObj` and `$requestObj`: `toUnsignedXML`, `toSignedXML`,
+     `addExtension`, `validate`, `addValidator`, `getCertificates`/`setCertificates`,
+     `getSignatureKey`/`setSignatureKey` and `isMessageConstructedWithSignature`. On `$requestObj`, these no longer
+     exist either: `getAudiences`/`setAudiences`, `setProviderName`, `setAssertionConsumerServiceIndex`,
+     `setAttributeConsumingServiceIndex`, `getSubjectConfirmation`/`setSubjectConfirmation` and
+     `encryptNameId`/`decryptNameId`.
+  3. Objects returned by wrapper getters (`$responseObj->getAssertion()`, `getIssuer()`, `getNameId()`) are now
+     read-only `saml2` v7 objects with a different API: `Assertion` has no setters and no `getAttributes()` /
+     `getNotOnOrAfter()`, `getIssuer()->getValue()` / `getNameId()->getValue()` changed to `getContent()->getValue()`,
+     and `getFormat()` returns a value object instead of a string.
+  4. **Silent change:** `$requestObj->getDestination()` now returns the full URL
+     (`https://…/authentication/idp/single-sign-on`) instead of only the path.
+
+  Dual-compatible replacements (work on both 7.3.1 and this release):
+  - Override `CustomNameId` using an array with both `Value` and `Format`:
+    `$response['__']['CustomNameId'] = ['Value' => '…', 'Format' => '…'];`
+  - Read issuer and other message fields from the `$response` array instead of from returned `saml2` objects.
+  - Use string literals (e.g. `'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'`) instead of `\SAML2\Constants`.
+  - Use `parse_url($requestObj->getDestination(), PHP_URL_PATH)` where code expects only the path.
+  - Where a manipulation must still use an object returned by a wrapper getter, check which API it has, e.g.
+    `method_exists($nameId, 'getContent') ? $nameId->getContent()->getValue() : $nameId->getValue()`.
+- **Signatures and RSA-SHA1:** EngineBlock verifies every signed AuthnRequest (including voluntary signatures) and
+  rejects RSA-SHA1 everywhere: incoming AuthnRequests, incoming IdP Responses and Assertions, and outgoing signing for
+  entities configured with `metadata:coin:signature_method` set to RSA-SHA1. Redirect verification and outgoing signing
+  require RSA-SHA256, RSA-SHA384 or RSA-SHA512. Move affected partners and Manage settings to RSA-SHA2.
+- Signed AuthnRequests require a `Destination`. If supplied, it must exactly match the configured base or routed SSO URL.
+- Outgoing authentication requests accept one response from the intended IdP at the intended ACS. They expire after
+  1800 seconds (30 minutes) by default; expiry rejections are logged separately (`Pending authentication request expired
+  before IdP response arrived`). Set `saml_request_lifetime_seconds` to a positive value to change the limit.
+- Every `RequesterID` in an AuthnRequest must be an absolute URI. A malformed value now rejects the request.
+  An unknown but well-formed `RequesterID` is still ignored for WAYF scoping.
+- Metadata pushes require absolute URIs for MFA methods, `defaultRAC` and Stepup LoAs. The
+  `transparent_authn_context` setting still forwards the SP's context.
+- A successful response to an AuthnRequest must include a bearer confirmation with `Recipient` set to the
+  expected ACS and `InResponseTo` matching the request ID. IdPs that omit either value must update their response.
+  Reloading a consent page that resubmits the IdP response requires restarting the login.
+- `encryption_keys` entries are validated when the container is built: every key needs `publicFile`, local keys need
+  `privateFile`, and unknown fields are rejected. Configure the SAML bundle through `encryption_keys` and
+  `private_key_agent` only; `surfnet_saml.hosted` and `surfnet_saml.private_key_agent` must not be set.
+- Optional: EngineBlock signing keys and the `default` decryption key can be held by a Private Key Agent instead of a
+  local `privateFile`. See [docs/private_key_agent.md](docs/private_key_agent.md).
+
+### Pre-upgrade inventory
+
+Before upgrading, you can identify affected entities in your current deployment:
+
+- **SPs signing AuthnRequests (and their signature algorithm):** search EngineBlock logs for
+  `Received signed AuthnRequest from Issuer "…" with signature method algorithm "…"`.
+- **IdPs signing Responses or Assertions with RSA-SHA1:** search EngineBlock logs for entries containing both
+  `Received Assertion from Issuer` and `xmldsig#rsa-sha1`. The entry lists the algorithm for each signature.
+- **Entities configured with RSA-SHA1 outgoing signing:**
+  ```sql
+  SELECT type, entity_id
+  FROM sso_provider_roles_eb5
+  WHERE coins LIKE '%xmldsig#rsa-sha1%';
+  ```
+- **Entities with attribute manipulations to review for breaking constructions:**
+  ```sql
+  SELECT type, entity_id, manipulation
+  FROM sso_provider_roles_eb5
+  WHERE manipulation IS NOT NULL AND TRIM(manipulation) != '';
+  ```
+
 ## 7.3.0
 
 ### Configuration changes

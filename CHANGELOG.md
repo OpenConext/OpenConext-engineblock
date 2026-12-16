@@ -11,6 +11,13 @@ More information about our release strategy can be found in
 the [Development Guidelines](https://github.com/OpenConext/OpenConext-engineblock/wiki/Development-Guidelines#release-notes)
 on the EngineBlock wiki.
 
+## Unreleased
+
+Changes:
+
+* EngineBlock uses saml2 v7 for its SAML messages. This release contains breaking changes for attribute manipulations,
+  signed AuthnRequests and RSA-SHA1. Read [UPGRADING.md](UPGRADING.md) before upgrading.
+
 ## 7.3.1
 Security:
 

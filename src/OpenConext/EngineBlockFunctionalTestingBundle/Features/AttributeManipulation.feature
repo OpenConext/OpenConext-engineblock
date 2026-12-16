@@ -139,9 +139,7 @@ Feature:
   Scenario: The Service Provider can replace the NameID by setting the CustomNameID with an object representation of the NameID
     Given SP "SP-with-Attribute-Manipulations" has the following Attribute Manipulation:
       """
-      $nameId = new \SAML2\XML\saml\NameID();
-      $nameId->setFormat('urn:oasis:names:tc:SAML:2.0:nameid-format:transient');
-      $nameId->setValue('MIES');
+      $nameId = \OpenConext\EngineBlock\Saml2\Message\Saml2Value::nameId('MIES', 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient');
       $response['__']['CustomNameId'] = $nameId;
       """
      And SP "SP-with-Attribute-Manipulations" uses the Unspecified NameID format
@@ -207,7 +205,30 @@ Feature:
     When I give my consent
      And I pass through EngineBlock
     Then the url should match "functional-testing/SP-with-Attribute-Manipulations/acs"
-    And the response should match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:uid"]/saml:AttributeValue[text()="/authentication/idp/single-sign-on"]'
+    And the response should match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:uid"]/saml:AttributeValue[text()="https://engine.dev.openconext.local/authentication/idp/single-sign-on"]'
+
+  Scenario: Dual-compatible attribute manipulation works without SAML2 classes or full destination URLs
+    Given SP "SP-with-Attribute-Manipulations" has the following Attribute Manipulation:
+      """
+      $response['__']['CustomNameId'] = [
+          'Format' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+          'Value' => 'DUAL',
+      ];
+      $attributes['urn:mace:dir:attribute-def:uid'] = [
+          parse_url($requestObj->getDestination(), PHP_URL_PATH),
+      ];
+      """
+     And SP "SP-with-Attribute-Manipulations" uses the Unspecified NameID format
+    When I log in at "SP-with-Attribute-Manipulations"
+     And I select "Dummy-IdP" on the WAYF
+     And I pass through EngineBlock
+     And I pass through the IdP
+    Then I should not see "DUAL"
+    When I give my consent
+     And I pass through EngineBlock
+    Then the url should match "functional-testing/SP-with-Attribute-Manipulations/acs"
+     And the response should match xpath '/samlp:Response/saml:Assertion/saml:Subject/saml:NameID[@Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient" and text()="DUAL"]'
+     And the response should match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:uid"]/saml:AttributeValue[text()="/authentication/idp/single-sign-on"]'
 
   Scenario: The manipulation reduces a multivalued attribute to a single value
     Given the IdP "Dummy-IdP" sends attribute "urn:mace:dir:attribute-def:eduPersonAffiliation" with values "student,faculty,guest,member" and xsi:type is "xs:string"
