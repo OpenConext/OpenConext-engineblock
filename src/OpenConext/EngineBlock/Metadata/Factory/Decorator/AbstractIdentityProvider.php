@@ -72,7 +72,7 @@ abstract class AbstractIdentityProvider implements IdentityProviderEntityInterfa
      */
     public function getName($locale): string
     {
-        return $this->entity->getName($locale);
+        return $this->entity->getName($locale) ?? '';
     }
 
     /**
@@ -188,10 +188,7 @@ abstract class AbstractIdentityProvider implements IdentityProviderEntityInterfa
         return $this->entity->isRequestsMustBeSigned();
     }
 
-    /**
-     * @return string
-     */
-    public function getManipulation(): string
+    public function getManipulation(): ?string
     {
         return $this->entity->getManipulation();
     }
