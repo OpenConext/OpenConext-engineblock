@@ -11,6 +11,19 @@ More information about our release strategy can be found in
 the [Development Guidelines](https://github.com/OpenConext/OpenConext-engineblock/wiki/Development-Guidelines#release-notes)
 on the EngineBlock wiki.
 
+## Unreleased
+
+Changes:
+
+* EngineBlock now logs which messages a future release will reject. Nothing is rejected yet and logins keep working as
+  before. Search the logs for these messages to find the affected Service Providers and Identity Providers:
+    * `would be rejected when signatures are enforced`: the SP signs its AuthnRequests without being required to, and the
+      signature cannot be verified.
+    * `would be rejected when Destination is enforced`: the AuthnRequest has an unexpected `Destination`, or is signed and
+      has no `Destination`.
+    * `xmldsig#rsa-sha1`: the SP or IdP signs with RSA-SHA1. The signature methods of IdP Responses and Assertions are now
+      logged for every processed Response.
+
 ## 7.3.1
 Security:
 

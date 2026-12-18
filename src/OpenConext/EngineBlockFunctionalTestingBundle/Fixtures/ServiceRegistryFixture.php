@@ -265,6 +265,13 @@ QUERY;
         return $this;
     }
 
+    public function removeSpCertificates($entityId)
+    {
+        $this->getServiceProvider($entityId)->certificates = [];
+
+        return $this;
+    }
+
     public function setSpEntityWantsSignature($entityId)
     {
         $this->getServiceProvider($entityId)->requestsMustBeSigned = true;

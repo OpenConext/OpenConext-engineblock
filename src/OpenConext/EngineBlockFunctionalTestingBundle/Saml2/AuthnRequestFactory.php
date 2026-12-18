@@ -45,6 +45,9 @@ class AuthnRequestFactory
         } else {
             $destination = $engineBlock->singleSignOnLocation();
         }
+        if ($mockSp->getDestinationOverride() !== null) {
+            $destination = $mockSp->getDestinationOverride();
+        }
         $request->setDestination($destination);
 
         if ($mockSp->mustSignAuthnRequests()) {

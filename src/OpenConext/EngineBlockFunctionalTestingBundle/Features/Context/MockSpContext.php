@@ -200,6 +200,45 @@ class MockSpContext extends AbstractSubContext
     }
 
     /**
+     * Signs the AuthnRequests without requiring signed requests in Manage.
+     *
+     * @Given /^SP "([^"]*)" signs its requests voluntarily$/
+     */
+    public function spSignsItsRequestsVoluntarily($spName)
+    {
+        /** @var MockServiceProvider $sp */
+        $sp = $this->mockSpRegistry->get($spName);
+        $sp->signAuthnRequests();
+
+        $this->mockSpRegistry->save();
+    }
+
+    /**
+     * @Given /^SP "([^"]*)" has no certificate in Manage$/
+     */
+    public function spHasNoCertificateInManage($spName)
+    {
+        /** @var MockServiceProvider $sp */
+        $sp = $this->mockSpRegistry->get($spName);
+
+        $this->serviceRegistryFixture
+            ->removeSpCertificates($sp->entityId())
+            ->save();
+    }
+
+    /**
+     * @Given /^SP "([^"]*)" sends its AuthnRequest with Destination "([^"]*)"$/
+     */
+    public function spSendsItsAuthnRequestWithDestination($spName, $destination)
+    {
+        /** @var MockServiceProvider $sp */
+        $sp = $this->mockSpRegistry->get($spName);
+        $sp->setDestinationOverride($destination);
+
+        $this->mockSpRegistry->save();
+    }
+
+    /**
      * @Given /^SP "([^"]*)" is set with ACS location "([^"]*)"$/
      */
     public function spConfiguredWithAcsLocation($spName, $acsLocation)

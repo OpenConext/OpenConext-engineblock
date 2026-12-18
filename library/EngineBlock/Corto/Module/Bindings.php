@@ -135,7 +135,7 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
      * @throws EngineBlock_Corto_Module_Bindings_VerificationException
      * @throws EngineBlock_Corto_Module_Bindings_Exception
      */
-    public function receiveRequest()
+    public function receiveRequest(?string $idpHash = null)
     {
         // Detect the current binding from the super globals
         $sspBinding = Binding::getCurrentBinding();
@@ -258,7 +258,16 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
 
             /** @var EngineBlock_Saml2_AuthnRequestAnnotationDecorator $ebRequest */
             $ebRequest->setWasSigned();
+        } elseif ($signatureMethod !== null) {
+            $this->logVoluntarySignatureVerification($serviceProvider, $ebRequest);
         }
+
+        $this->logUnexpectedRequestDestination(
+            $sspRequest->getDestination(),
+            $signatureMethod !== null,
+            $idpHash,
+            $spEntityId->getValue()
+        );
 
         $this->_annotateRequestWithKeyId($ebRequest);
 
@@ -267,6 +276,127 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
         $this->_server->setReceivedRequest($ebRequest);
 
         return $ebRequest;
+    }
+
+    /**
+     * RSA-SHA1 signatures are rejected in a future release. Log the signature methods of every processed response,
+     * so the identity providers that still use RSA-SHA1 can be found in advance.
+     */
+    private function logResponseSignatureMethods(string $idpEntityId, Response $response, $assertion): void
+    {
+        try {
+            $responseMethod = $response->isMessageConstructedWithSignature() ? $response->getSignatureMethod() : null;
+            $assertionMethod = $assertion instanceof \SAML2\Assertion && $assertion->wasSignedAtConstruction()
+                ? $assertion->getSignatureMethod()
+                : null;
+        } catch (Throwable $exception) {
+            $this->_logger->warning(
+                sprintf(
+                    'Could not determine the signature methods of the Response from Issuer "%s": %s',
+                    $idpEntityId,
+                    $exception->getMessage()
+                ),
+                ['issuer' => $idpEntityId]
+            );
+            return;
+        }
+
+        $this->_logger->notice(
+            sprintf(
+                'Received Response from Issuer "%s" with Response signature method "%s" and Assertion signature method "%s"',
+                $idpEntityId,
+                $responseMethod ?? 'none',
+                $assertionMethod ?? 'none'
+            ),
+            [
+                'issuer' => $idpEntityId,
+                'response_signature_method' => $responseMethod,
+                'assertion_signature_method' => $assertionMethod,
+            ]
+        );
+    }
+
+    /**
+     * A signature that the SP sends without being required to is not verified, and the request is handled as unsigned.
+     * A future release verifies every signature that is present, so log the signatures that would then be rejected.
+     */
+    private function logVoluntarySignatureVerification(
+        ServiceProvider $serviceProvider,
+        EngineBlock_Saml2_AuthnRequestAnnotationDecorator $ebRequest
+    ): void {
+        try {
+            $signatureVerifier = new PublicKeyValidator($this->_logger, new KeyLoader());
+            $saml2Config = $this->mapEngineBlockSpToSaml2Sp($serviceProvider);
+            $saml2Message = $ebRequest->getSspMessage();
+
+            if (!$signatureVerifier->canValidate($saml2Message, $saml2Config)) {
+                $reason = 'no certificate is configured for the service provider';
+            } elseif (!$signatureVerifier->hasValidSignature($saml2Message, $saml2Config)) {
+                $reason = 'the signature is not valid for the configured certificate';
+            } else {
+                return;
+            }
+        } catch (Throwable $exception) {
+            $reason = sprintf('the signature could not be verified: %s', $exception->getMessage());
+        }
+
+        $this->_logger->warning(
+            sprintf(
+                'Voluntarily signed AuthnRequest from Issuer "%s" would be rejected when signatures are enforced: %s',
+                $serviceProvider->entityId,
+                $reason
+            ),
+            ['issuer' => $serviceProvider->entityId, 'request_id' => $ebRequest->getId(), 'reason' => $reason]
+        );
+    }
+
+    /**
+     * EngineBlock does not check the Destination of a received AuthnRequest yet. A future release rejects a signed
+     * request without Destination, and a Destination other than the single sign-on location the request was sent to,
+     * so log the requests that would then be rejected.
+     */
+    private function logUnexpectedRequestDestination(
+        ?string $destination,
+        bool $isSigned,
+        ?string $idpHash,
+        string $issuer
+    ): void {
+        try {
+            if ($destination === null) {
+                if (!$isSigned) {
+                    return;
+                }
+                $reason = 'the signed request has no Destination';
+            } else {
+                $urlProvider = EngineBlock_ApplicationSingleton::getInstance()->getDiContainer()->getUrlProvider();
+                $baseUrl = $urlProvider->getUrl('authentication_idp_sso', true, null, null);
+                $routeUrl = $baseUrl;
+
+                $keyId = $this->_server->getKeyId();
+                if ($keyId) {
+                    $routeUrl .= '/key:' . $keyId;
+                }
+                if ($idpHash !== null && $idpHash !== '') {
+                    $routeUrl .= '/' . $idpHash;
+                }
+
+                if ($destination === $baseUrl || $destination === $routeUrl) {
+                    return;
+                }
+                $reason = sprintf('the Destination "%s" is not "%s" or "%s"', $destination, $baseUrl, $routeUrl);
+            }
+        } catch (Throwable $exception) {
+            $reason = sprintf('the Destination could not be checked: %s', $exception->getMessage());
+        }
+
+        $this->_logger->warning(
+            sprintf(
+                'AuthnRequest from Issuer "%s" would be rejected when Destination is enforced: %s',
+                $issuer,
+                $reason
+            ),
+            ['issuer' => $issuer, 'destination' => $destination, 'signed' => $isSigned, 'reason' => $reason]
+        );
     }
 
     /**
@@ -490,8 +620,11 @@ class EngineBlock_Corto_Module_Bindings extends EngineBlock_Corto_Module_Abstrac
                 );
             }
 
+            $assertion = $assertions->getOnlyElement();
+            $this->logResponseSignatureMethods($idpEntityId->getValue(), $sspResponse, $assertion);
+
             $sspResponse->setAssertions([
-                $assertions->getOnlyElement()
+                $assertion
             ]);
         }
         catch (ResponseProcessingFailedException $e) {
