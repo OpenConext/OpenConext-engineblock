@@ -77,6 +77,20 @@ final class DebugIdpMailTest extends LegacyFlowTestCase
     }
 
     #[Test]
+    public function any_value_of_the_mail_field_sends_the_mail_but_only_true_shows_the_confirmation(): void
+    {
+        $this->loginThroughDebugFlow();
+
+        $page = $this->send($this->client, 'POST', self::DEBUG_URL, ['mail' => 'false']);
+
+        $this->assertCount(1, $this->sentMails);
+        $this->assertStringNotContainsString(
+            self::getContainer()->get('translator')->trans('attributes_data_mailed'),
+            $page->html()
+        );
+    }
+
+    #[Test]
     public function clearing_the_result_removes_it_and_sends_no_extra_mail(): void
     {
         $this->loginThroughDebugFlow();
