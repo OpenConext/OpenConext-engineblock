@@ -69,6 +69,16 @@ Feature:
       And I pass through the IdP
       And I should not see "Error - Access denied"
 
+  Scenario: The login is stopped when the PDP cannot be reached
+    Given SP "Dummy SP" requires a policy enforcement decision
+      And pdp is unreachable
+     When I log in at "Dummy SP"
+      And I pass through EngineBlock
+      And I pass through the IdP
+     Then the url should match "/feedback/unknown-error"
+      And the response status code should be 500
+      And there should be 0 login granted log records
+
   Scenario: Access is denied because of a Deny policy, End-SP behind Trusted Proxy
     Given SP "Stepup SelfService" requires a policy enforcement decision
     And SP "Stepup Gateway" is authenticating for SP "Stepup SelfService"

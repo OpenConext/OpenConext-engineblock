@@ -19,6 +19,7 @@
 namespace OpenConext\EngineBlockFunctionalTestingBundle\Fixtures;
 
 use InvalidArgumentException;
+use OpenConext\EngineBlock\Http\Exception\HttpException;
 use OpenConext\EngineBlockBundle\AttributeAggregation\AttributeAggregationClientInterface;
 use OpenConext\EngineBlockBundle\AttributeAggregation\Dto\AttributeRule;
 use OpenConext\EngineBlockBundle\AttributeAggregation\Dto\Request;
@@ -27,6 +28,8 @@ use OpenConext\EngineBlockFunctionalTestingBundle\Fixtures\DataStore\AbstractDat
 
 final class FunctionalTestingAttributeAggregationClient implements AttributeAggregationClientInterface
 {
+    private const UNREACHABLE = 'Unreachable';
+
     /**
      * @var AbstractDataStore
      */
@@ -44,6 +47,10 @@ final class FunctionalTestingAttributeAggregationClient implements AttributeAggr
     public function aggregate(Request $request)
     {
         $attributes = $this->dataStore->load();
+
+        if ($attributes === self::UNREACHABLE) {
+            throw new HttpException('The attribute aggregator test double is configured to be unreachable');
+        }
 
         foreach ($attributes as $attribute) {
             if (empty($request->rules)) {
@@ -91,6 +98,11 @@ final class FunctionalTestingAttributeAggregationClient implements AttributeAggr
     public function returnsNothing()
     {
         $this->dataStore->save([]);
+    }
+
+    public function becomeUnreachable()
+    {
+        $this->dataStore->save(self::UNREACHABLE);
     }
 
     /**

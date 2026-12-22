@@ -36,6 +36,17 @@ Feature:
     And I pass through EngineBlock
     Then the response should not contain "urn:mace:dir:attribute-def:eduPersonOrcid"
 
+  Scenario: The login continues without aggregated attributes when the aggregator cannot be reached
+    Given SP "SP-AA" allows an attribute named "urn:mace:dir:attribute-def:eduPersonOrcid" and configures it for aggregation from "voot"
+    And the attribute aggregator is unreachable
+    When I log in at "SP-AA"
+    And I pass through EngineBlock
+    And I pass through the IdP
+    When I give my consent
+    And I pass through EngineBlock
+    Then the response should not contain "urn:mace:dir:attribute-def:eduPersonOrcid"
+    And there should be 1 login granted log records
+
   Scenario: A user can view the attributes on the consent page grouped by attribute source
     Given SP "SP-AA" allows the following attributes:
 

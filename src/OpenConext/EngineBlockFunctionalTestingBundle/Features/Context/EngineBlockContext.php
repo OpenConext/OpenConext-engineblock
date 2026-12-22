@@ -103,6 +103,8 @@ class EngineBlockContext extends AbstractSubContext
      */
     private $usingAuthenticationLoopGuard = false;
 
+    private ?array $rememberedSamlResponse = null;
+
     /**
      * @var string
      */
@@ -640,6 +642,15 @@ class EngineBlockContext extends AbstractSubContext
     }
 
     /**
+     * @Given /^pdp is unreachable$/
+     */
+    public function pdpIsUnreachable()
+    {
+        $this->usingPdp = true;
+        $this->pdpClient->becomeUnreachable();
+    }
+
+    /**
      * @Given /^EngineBlock is configured to allow a maximum of (\d+) per SP within a timeframe of (\d+) seconds and with (\d+) authentications$/
      * @param int $maximumAuthenticationProceduresAllowed
      * @param int $timeFrameForAuthenticationLoopInSeconds
@@ -928,6 +939,16 @@ class EngineBlockContext extends AbstractSubContext
     }
 
     /**
+     * @Given /^the attribute aggregator is unreachable$/
+     */
+    public function aaIsUnreachable()
+    {
+        $this->usingAttributeAggregationClient = true;
+
+        $this->attributeAggregationClient->becomeUnreachable();
+    }
+
+    /**
      * @Given /^the attribute aggregator returns the attributes:$/
      */
     public function aaReturnsAttributes(TableNode $attributes)
@@ -1058,6 +1079,41 @@ class EngineBlockContext extends AbstractSubContext
             }
         }
         throw new RuntimeException('Unable to find the request id on the page');
+    }
+
+    /**
+     * @Given /^I remember the SAML response that the IdP is about to send$/
+     */
+    public function iRememberTheSamlResponseOfTheIdp()
+    {
+        $page = $this->getMinkContext()->getSession()->getPage();
+        $form = $page->find('xpath', '//form[.//input[@name="SAMLResponse"]]');
+        if ($form === null) {
+            throw new RuntimeException('There is no SAML response form on the current page');
+        }
+
+        $this->rememberedSamlResponse = [
+            'url' => $form->getAttribute('action'),
+            'data' => [
+                'SAMLResponse' => $page->find('xpath', '//input[@name="SAMLResponse"]')->getAttribute('value'),
+            ],
+        ];
+    }
+
+    /**
+     * @When /^I post the remembered SAML response to EngineBlock again$/
+     */
+    public function iPostTheRememberedSamlResponseAgain()
+    {
+        if ($this->rememberedSamlResponse === null) {
+            throw new RuntimeException('No SAML response was remembered');
+        }
+
+        $this->getMinkContext()->getSession()->getDriver()->getClient()->request(
+            'POST',
+            $this->rememberedSamlResponse['url'],
+            $this->rememberedSamlResponse['data']
+        );
     }
 
     /**

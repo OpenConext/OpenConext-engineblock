@@ -18,6 +18,7 @@
 
 namespace OpenConext\EngineBlockFunctionalTestingBundle\Fixtures;
 
+use OpenConext\EngineBlock\Http\Exception\HttpException;
 use OpenConext\EngineBlockBundle\Pdp\Dto\Request;
 use OpenConext\EngineBlockBundle\Pdp\Dto\Response;
 use OpenConext\EngineBlockBundle\Pdp\Dto\Response\AssociatedAdvice;
@@ -32,6 +33,8 @@ use OpenConext\EngineBlockFunctionalTestingBundle\Fixtures\DataStore\AbstractDat
 
 final class FunctionalTestingPdpClient implements PdpClientInterface
 {
+    private const UNREACHABLE = 'Unreachable';
+
     /**
      * @var AbstractDataStore
      */
@@ -53,6 +56,10 @@ final class FunctionalTestingPdpClient implements PdpClientInterface
      */
     public function requestDecisionFor(Request $request) : PolicyDecision
     {
+        if ($this->policyDecisionFixture === self::UNREACHABLE) {
+            throw new HttpException('The PDP test double is configured to be unreachable');
+        }
+
         $pdpResponse = new Response();
 
         $isSpecificDenyResponse = is_array($this->policyDecisionFixture)
@@ -185,6 +192,11 @@ XML_WRAP;
     public function receiveNotApplicableResponse()
     {
         $this->dataStore->save(PolicyDecision::DECISION_NOT_APPLICABLE);
+    }
+
+    public function becomeUnreachable()
+    {
+        $this->dataStore->save(self::UNREACHABLE);
     }
 
     public function clear()
