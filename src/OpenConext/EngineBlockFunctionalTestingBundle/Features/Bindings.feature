@@ -78,6 +78,18 @@ Feature:
       And I pass through EngineBlock
      Then the url should match "functional-testing/Dummy%20SP/acs"
 
+  Scenario: A signed HTTP-Redirect login preserves a RelayState with plus, space, percent and ampersand
+    Given the SP uses the HTTP Redirect Binding
+      And the SP signs its requests
+      And the SP sends RelayState "a b+c%d&e"
+     When I log in at "Dummy SP"
+      And I pass through EngineBlock
+      And I pass through the IdP
+      And I give my consent
+     Then the RelayState should be "a b+c%d&e"
+      And I pass through EngineBlock
+     Then the url should match "functional-testing/Dummy%20SP/acs"
+
   Scenario: RelayState is preserved with signed requests using HTTP-POST binding
     Given the SP uses the HTTP POST Binding
       And the SP signs its requests

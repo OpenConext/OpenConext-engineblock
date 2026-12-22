@@ -99,6 +99,26 @@ Feature:
      Then I should see "needs this information to function properly"
       And I should see "Loa SP"
       And I should not see "Step Up"
+     When I give my consent
+      And I pass through EngineBlock
+     Then the url should match "/functional-testing/Step%20Up/acs"
+      And there should be 1 login granted log record
+      And the login grant log should be for SP "Step Up" and IdP "AlwaysAuth"
+      And the login grant log should list SP "Loa SP" exactly once as proxied SP
+
+  Scenario: Access denied by the PDP for the SP behind a trusted proxy leaves no login granted log
+    Given SP "Step Up" is authenticating for SP "Loa SP"
+      And SP "Step Up" is a trusted proxy
+      And SP "Step Up" signs its requests
+      And SP "Step Up" does not require consent
+      And SP "Loa SP" requires a policy enforcement decision
+      And pdp gives a deny response
+     When I log in at "Step Up"
+      And I select "AlwaysAuth" on the WAYF
+      And I pass through EngineBlock
+      And I pass through the IdP
+     Then I should see "Error - Access denied"
+      And there should be 0 login granted log records
 
   Scenario: User logs in via trusted proxy proxy and sees consent for the proxy proxy (only 1 level)
     Given SP "Step Up" is authenticating for SP "Far SP"

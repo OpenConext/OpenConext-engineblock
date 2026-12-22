@@ -129,6 +129,15 @@ class ServiceRegistryFixture
         return $this;
     }
 
+    public function resetConsent()
+    {
+        $this->entityManager->getConnection()->createQueryBuilder()
+            ->delete('consent')
+            ->executeStatement();
+
+        return $this;
+    }
+
     public function remove($entityId, $role)
     {
         $queryBuilder = $this->entityManager->getConnection()->createQueryBuilder();
@@ -284,6 +293,65 @@ QUERY;
         $this->setCoin($this->getServiceProvider($entityId), 'isTrustedProxy', true);
 
         return $this;
+    }
+
+    public function setSpEntityTransparentIssuer(string $entityId): self
+    {
+        $this->setCoin($this->getServiceProvider($entityId), 'isTransparentIssuer', true);
+
+        return $this;
+    }
+
+    /**
+     * @param array<int, array{index: int, binding: string, location: string}> $endpoints
+     */
+    public function setSpAssertionConsumerServices(string $entityId, array $endpoints): self
+    {
+        $this->getServiceProvider($entityId)->assertionConsumerServices = array_map(
+            static fn(array $endpoint) => new IndexedService(
+                $endpoint['location'],
+                $endpoint['binding'],
+                $endpoint['index'],
+            ),
+            $endpoints,
+        );
+
+        return $this;
+    }
+
+    public function resetPersistentNameIds(): self
+    {
+        $this->entityManager->getConnection()->createQueryBuilder()
+            ->delete('saml_persistent_id')
+            ->executeStatement();
+
+        return $this;
+    }
+
+    public function overwritePersistentNameIds(string $persistentId): void
+    {
+        $stored = count($this->persistentNameIds());
+        if ($stored !== 1) {
+            throw new Exception(sprintf('Expected exactly one stored persistent NameID to replace, found %d.', $stored));
+        }
+
+        $this->entityManager->getConnection()->createQueryBuilder()
+            ->update('saml_persistent_id')
+            ->set('persistent_id', ':persistentId')
+            ->setParameter('persistentId', $persistentId)
+            ->executeStatement();
+    }
+
+    /**
+     * @return string[]
+     */
+    public function persistentNameIds(): array
+    {
+        return $this->entityManager->getConnection()->createQueryBuilder()
+            ->select('persistent_id')
+            ->from('saml_persistent_id')
+            ->executeQuery()
+            ->fetchFirstColumn();
     }
 
     public function setSpEntityRequesterIdRequired($entityId)

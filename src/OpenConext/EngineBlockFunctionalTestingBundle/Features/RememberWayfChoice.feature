@@ -89,3 +89,9 @@ Feature: Per-SP remembered WAYF choice
     Then the response should contain 'rememberedidps'
     When I press "remove_rememberedidps"
     Then the "rememberedidps" cookie should not be set
+
+  Scenario: A remembered choice does not skip the WAYF when the SP forces authentication
+    Given SP "Remembering-SP" is configured to generate an AuthnRequest with ForceAuthn
+      And my browser has remembered IdP "Dummy-IdP" for SP "Remembering-SP"
+    When I log in at "Remembering-SP"
+    Then I should see "Select an account to login to"

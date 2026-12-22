@@ -374,6 +374,28 @@ Feature:
     Then I should see "Error - The Assertion is not yet valid or has expired"
      And I should see ART code "44601"
 
+  Scenario: The user submits the consent form without giving consent
+    Given no user has given consent yet
+    When I log in at "Dummy SP"
+      And I pass through EngineBlock
+      And I pass through the IdP
+      And I submit the consent form without giving consent
+    Then I should see ART code "32258"
+
+  Scenario: The SP only has an ACS with the HTTP-Redirect binding, which can't be used for a response
+    Given SP "Dummy SP" has the following ACS endpoints:
+      | index | binding       | endpoint |
+      | 1     | HTTP-Redirect | redirect |
+    When I log in at "Dummy SP"
+      And I pass through EngineBlock
+      And I pass through the IdP
+      And I give my consent
+    Then I should see ART code "36935"
+
+  Scenario: A SAML message that is not an AuthnRequest is sent to the SSO endpoint
+    When I post a SAML LogoutRequest as SAMLRequest to Engineblock URL "/authentication/idp/single-sign-on"
+    Then I should see ART code "19865"
+
   Scenario: I log in at my Identity Provider, that has an invalid AuthnContextClassRef attribute.
     Given the IdP "Dummy Idp" sends AuthnContextClassRef with value "invalid-authn-context-class-ref"
     When I log in at "Dummy SP"

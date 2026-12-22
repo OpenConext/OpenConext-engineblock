@@ -139,19 +139,38 @@ Feature:
 
   @functional
   Scenario: Two concurrent authentication flows each complete independently
-    Given an Identity Provider named "CorrId-IdP-A"
+    Given SP "CorrId-SP" uses a new AuthnRequest ID for every login
+    And no user has given consent yet
+    And an Identity Provider named "CorrId-IdP-A"
     And an Identity Provider named "CorrId-IdP-B"
+    And the IdP "CorrId-IdP-A" sends attribute "urn:mace:dir:attribute-def:uid" with value "uid-a"
+    And the IdP "CorrId-IdP-A" sends attribute "urn:mace:terena.org:attribute-def:schacHomeOrganization" with value "a.example.org"
+    And the IdP "CorrId-IdP-B" sends attribute "urn:mace:dir:attribute-def:uid" with value "uid-b"
+    And the IdP "CorrId-IdP-B" sends attribute "urn:mace:terena.org:attribute-def:schacHomeOrganization" with value "b.example.org"
     When I open 2 browser tabs identified by "Tab-A, Tab-B"
     And I switch to "Tab-A"
     And I log in at "CorrId-SP"
+    And I remember the AuthnRequest ID on the WAYF as "A"
     And I select "CorrId-IdP-A" on the WAYF
     And I switch to "Tab-B"
     And I log in at "CorrId-SP"
+    And I remember the AuthnRequest ID on the WAYF as "B"
     And I select "CorrId-IdP-B" on the WAYF
     And I pass through the IdP
     And I give my consent
     Then the url should match "functional-testing/CorrId-SP/acs"
-    And I switch to "Tab-A"
+    And the response should match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:uid"]/saml:AttributeValue[text()="uid-b"]'
+    And I remember the InResponseTo of the SAML response as "B"
+    When I switch to "Tab-A"
     And I pass through the IdP
     And I give my consent
     Then the url should match "functional-testing/CorrId-SP/acs"
+    And the response should match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:uid"]/saml:AttributeValue[text()="uid-a"]'
+    And I remember the InResponseTo of the SAML response as "A"
+    And the remembered InResponseTo values "A" and "B" should be different IDs of received AuthnRequests
+    And the response remembered as "A" should answer the AuthnRequest remembered on the WAYF as the same name
+    And the response remembered as "B" should answer the AuthnRequest remembered on the WAYF as the same name
+    And there should be 2 login granted log records
+    And every login granted log record should have its own correlation_id
+    And the login grant log with user id "urn:collab:person:a.example.org:uid-a" should be for SP "CorrId-SP" and IdP "CorrId-IdP-A"
+    And the login grant log with user id "urn:collab:person:b.example.org:uid-b" should be for SP "CorrId-SP" and IdP "CorrId-IdP-B"

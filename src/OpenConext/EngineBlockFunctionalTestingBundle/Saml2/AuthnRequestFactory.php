@@ -21,6 +21,7 @@ namespace OpenConext\EngineBlockFunctionalTestingBundle\Saml2;
 use OpenConext\EngineBlockFunctionalTestingBundle\Mock\MockServiceProvider;
 use OpenConext\EngineBlockFunctionalTestingBundle\Service\EngineBlock;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
+use SAML2\Utils;
 
 /**
  * Class AuthnRequestFactory
@@ -37,6 +38,10 @@ class AuthnRequestFactory
     public function createForRequestFromTo(MockServiceProvider $mockSp, EngineBlock $engineBlock)
     {
         $request = $mockSp->getAuthnRequest();
+
+        if ($mockSp->mustUseNewAuthnRequestIdPerLogin()) {
+            $request->setId(Utils::getContainer()->generateId());
+        }
 
         // Set / override the Destination
         $transparentIdp = $mockSp->getTransparentIdp();

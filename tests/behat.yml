@@ -45,6 +45,19 @@ default:
                     mockTranslator: '@engineblock.functional_testing.mock.translator'
                 - OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\LoggingContext:
                     logFile: '/tmp/eb-fixtures/log-records.ndjson'
+                - OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\LoginGrantedLogContext:
+                    logFile: '/tmp/eb-fixtures/log-records.ndjson'
+                    mockSpRegistry: '@engineblock.mock_entities.sp_registry'
+                    mockIdpRegistry: '@engineblock.mock_entities.idp_registry'
+                - OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\PersistentNameIdContext:
+                    serviceRegistryFixture: '@engineblock.functional_testing.fixture.service_registry'
+                - OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\AssertionConsumerServiceContext:
+                    serviceRegistryFixture: '@engineblock.functional_testing.fixture.service_registry'
+                    mockSpRegistry: '@engineblock.mock_entities.sp_registry'
+                    mockIdpRegistry: '@engineblock.mock_entities.idp_registry'
+                - OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\SamlResponseContext:
+                    mockSpRegistry: '@engineblock.mock_entities.sp_registry'
+                    mockIdpRegistry: '@engineblock.mock_entities.idp_registry'
                 - OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\MinkContext:
         functional:
             mink_session: chrome

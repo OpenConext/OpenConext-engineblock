@@ -170,5 +170,33 @@ Feature:
     Then the url should match "functional-testing/SP-with-Attribute-Manipulations/acs"
     And the login grant log should contain response attribute "uid" with value "manipulated-uid-value"
 
+  Scenario: A non-idempotent SP manipulation runs once, before consent, and the successful login is audited exactly once
+    Given no user has given consent yet
+    And the IdP "Dummy-IdP" sends attribute "urn:mace:dir:attribute-def:uid" with value "uid-orig"
+    And the IdP "Dummy-IdP" sends attribute "urn:mace:terena.org:attribute-def:schacHomeOrganization" with value "idp.example.org"
+    And SP "SP-with-Attribute-Manipulations" has the following Attribute Manipulation:
+      """
+      $attributes['urn:mace:dir:attribute-def:uid'][0] .= '-sfx';
+      """
+    When I log in at "SP-with-Attribute-Manipulations"
+    And I select "Dummy-IdP" on the WAYF
+    And I pass through EngineBlock
+    And I pass through the IdP
+    Then I should see "uid-orig-sfx"
+    And I should not see "uid-orig-sfx-sfx"
+    And there should be 0 login granted log records
+    When I reload the page
+    Then I should see "uid-orig-sfx"
+    And I should not see "uid-orig-sfx-sfx"
+    And there should be 0 login granted log records
+    When I give my consent
+    And I pass through EngineBlock
+    Then the url should match "functional-testing/SP-with-Attribute-Manipulations/acs"
+    And the response should match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:uid"]/saml:AttributeValue[text()="uid-orig-sfx"]'
+    And there should be 1 login granted log record
+    And the login grant log should be for SP "SP-with-Attribute-Manipulations" and IdP "Dummy-IdP"
+    And the login grant log should have user id "urn:collab:person:idp.example.org:uid-orig"
+    And the login grant log should contain response attribute "uid" with value "uid-orig-sfx"
+
 #
 #  Scenario: Sp and IdP attribute manipulations

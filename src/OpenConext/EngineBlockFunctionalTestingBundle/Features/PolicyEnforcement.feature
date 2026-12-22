@@ -42,6 +42,7 @@ Feature:
       And I pass through the IdP
       And I should see "Error - Access denied"
       And I should see "Message from Dummy IdP:"
+      And there should be 0 login granted log records
 
   Scenario: Access is denied because of an Indeterminate policy
     Given SP "Dummy SP" requires a policy enforcement decision

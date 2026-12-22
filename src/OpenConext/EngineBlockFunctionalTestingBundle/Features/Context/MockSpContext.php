@@ -309,6 +309,16 @@ class MockSpContext extends AbstractSubContext
     }
 
     /**
+     * @Given /^SP "([^"]*)" uses a new AuthnRequest ID for every login$/
+     */
+    public function spUsesANewAuthnRequestIdForEveryLogin($spName)
+    {
+        $this->mockSpRegistry->get($spName)->useNewAuthnRequestIdPerLogin();
+
+        $this->mockSpRegistry->save();
+    }
+
+    /**
      * @Given /^the SP "([^"]*)" sends a malformed AuthNRequest$/
      */
     public function theSpSendsMalformedAuthnRequest($spName)
@@ -614,6 +624,17 @@ class MockSpContext extends AbstractSubContext
     {
         $sp = $this->mockSpRegistry->get($spName);
         $sp->setAuthnRequestToPassive();
+
+        $this->mockSpRegistry->save();
+    }
+
+    /**
+     * @Given /^SP "([^"]*)" is configured to generate an AuthnRequest with ForceAuthn$/
+     */
+    public function spIsConfiguredToGenerateAForceAuthnAuthnRequest(string $spName): void
+    {
+        $sp = $this->mockSpRegistry->get($spName);
+        $sp->setAuthnRequestToForceAuthn();
 
         $this->mockSpRegistry->save();
     }

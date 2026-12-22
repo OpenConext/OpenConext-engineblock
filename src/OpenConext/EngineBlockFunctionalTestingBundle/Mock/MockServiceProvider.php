@@ -117,6 +117,21 @@ class MockServiceProvider extends AbstractMockEntityRole
         return isset($this->descriptor->getExtensions()['UsePost']);
     }
 
+    public function useNewAuthnRequestIdPerLogin(): void
+    {
+        $this->descriptor->setExtensions(
+            array_merge(
+                $this->descriptor->getExtensions(),
+                ['NewAuthnRequestIdPerLogin' => true]
+            )
+        );
+    }
+
+    public function mustUseNewAuthnRequestIdPerLogin(): bool
+    {
+        return isset($this->descriptor->getExtensions()['NewAuthnRequestIdPerLogin']);
+    }
+
     public function useHttpRedirect()
     {
         unset($this->descriptor->getExtensions()['UsePost']);
@@ -138,9 +153,24 @@ class MockServiceProvider extends AbstractMockEntityRole
         $this->descriptor->getExtensions()['SAMLRequest']->setProtocolBinding($binding);
     }
 
+    public function setRequestedAssertionConsumerServiceIndex(int $index): void
+    {
+        $this->descriptor->getExtensions()['SAMLRequest']->setAssertionConsumerServiceIndex($index);
+    }
+
+    public function setRequestedAssertionConsumerServiceUrl(string $url): void
+    {
+        $this->descriptor->getExtensions()['SAMLRequest']->setAssertionConsumerServiceURL($url);
+    }
+
     public function setAuthnRequestToPassive()
     {
         $this->descriptor->getExtensions()['SAMLRequest']->setIsPassive(true);
+    }
+
+    public function setAuthnRequestToForceAuthn(): void
+    {
+        $this->descriptor->getExtensions()['SAMLRequest']->setForceAuthn(true);
     }
 
     /**

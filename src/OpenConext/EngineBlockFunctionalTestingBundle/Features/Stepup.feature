@@ -139,6 +139,7 @@ Feature:
       Then I should see "Error - No suitable token found"
         And the url should match "/feedback/stepup-callout-unmet-loa"
         And the response status code should be 400
+        And I should see ART code "36882"
 
     Scenario: User can click back button on error page after failing StepUp
        Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa2"
@@ -165,6 +166,7 @@ Feature:
       Then I should see "Error - Logging in cancelled"
         And the url should match "/feedback/stepup-callout-user-cancelled"
         And the response status code should be 400
+        And I should see ART code "98872"
 
     Scenario: Stepup authentication should show exception when an unknown status is returned
       Given the SP "SSO-SP" requires Stepup LoA "http://dev.openconext.local/assurance/loa2"
@@ -176,6 +178,7 @@ Feature:
       Then I should see "Error - Unknown strong authentication failure"
         And the url should match "/feedback/stepup-callout-unknown"
         And the response status code should be 400
+        And I should see ART code "15381"
 
     # Trusted proxy logic
     Scenario: Step-up authentication should be requested for the proxied SP when using a trusted proxy setup and if configured in the proxied SP
@@ -291,3 +294,49 @@ Feature:
       And I pass through EngineBlock
       And I pass through the IdP
     Then the received AuthnRequest should match xpath '/samlp:AuthnRequest/samlp:Extensions/gssp:UserAttributes/saml:Attribute[@Name="urn:mace:dir:attribute-def:mail"]/saml:AttributeValue[text()="j.doe@institution-a.example.org"]'
+
+  Scenario: The Stepup gateway receives the IdP mail while the SP, which allows no attributes, never receives it
+    Given feature "eb.stepup.send_user_attributes" is enabled
+      And no user has given consent yet
+      And the IdP "SSO-IdP" sends attribute "urn:mace:dir:attribute-def:mail" with value "j.doe@institution-a.example.org"
+      And SP "SSO-SP" requests LoA "http://dev.openconext.local/assurance/loa3"
+      And SP "SSO-SP" allows no attributes
+    When I log in at "SSO-SP"
+      And I select "SSO-IdP" on the WAYF
+      And I pass through EngineBlock
+      And I pass through the IdP
+    Then the received AuthnRequest should match xpath '/samlp:AuthnRequest/samlp:Extensions/gssp:UserAttributes/saml:Attribute[@Name="urn:mace:dir:attribute-def:mail"]/saml:AttributeValue[text()="j.doe@institution-a.example.org"]'
+    When Stepup will successfully verify a user
+      And I give my consent
+      And I pass through EngineBlock
+    Then the url should match "/functional-testing/SSO-SP/acs"
+      And the SAML response should be a regular response to the AuthnRequest of SP "SSO-SP"
+      And the response should not match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:mail"]'
+      And the response should not match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:oid:0.9.2342.19200300.100.1.3"]'
+      And the response should not contain 'j.doe@institution-a.example.org'
+      And there should be 1 login granted log record
+
+  Scenario: The Stepup gateway receives the original IdP mail while the SP only receives the value its attribute manipulation substituted
+    Given feature "eb.stepup.send_user_attributes" is enabled
+      And no user has given consent yet
+      And the IdP "SSO-IdP" sends attribute "urn:mace:dir:attribute-def:mail" with value "j.doe@institution-a.example.org"
+      And SP "SSO-SP" requests LoA "http://dev.openconext.local/assurance/loa3"
+      And SP "SSO-SP" allows an attribute named "urn:mace:dir:attribute-def:mail"
+      And SP "SSO-SP" has the following Attribute Manipulation:
+        """
+        $attributes['urn:mace:dir:attribute-def:mail'] = array('replaced@sp.example.org');
+        """
+    When I log in at "SSO-SP"
+      And I select "SSO-IdP" on the WAYF
+      And I pass through EngineBlock
+      And I pass through the IdP
+    Then the received AuthnRequest should match xpath '/samlp:AuthnRequest/samlp:Extensions/gssp:UserAttributes/saml:Attribute[@Name="urn:mace:dir:attribute-def:mail"]/saml:AttributeValue[text()="j.doe@institution-a.example.org"]'
+      And the received AuthnRequest should not match xpath '//saml:AttributeValue[text()="replaced@sp.example.org"]'
+    When Stepup will successfully verify a user
+      And I give my consent
+      And I pass through EngineBlock
+    Then the url should match "/functional-testing/SSO-SP/acs"
+      And the SAML response should be a regular response to the AuthnRequest of SP "SSO-SP"
+      And the response should match xpath '/samlp:Response/saml:Assertion/saml:AttributeStatement/saml:Attribute[@Name="urn:mace:dir:attribute-def:mail"]/saml:AttributeValue[text()="replaced@sp.example.org"]'
+      And the response should not contain 'j.doe@institution-a.example.org'
+      And there should be 1 login granted log record

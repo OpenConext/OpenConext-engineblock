@@ -166,6 +166,14 @@ class EngineBlockContext extends AbstractSubContext
     }
 
     /**
+     * @Given /^no user has given consent yet$/
+     */
+    public function noUserHasGivenConsentYet()
+    {
+        $this->serviceRegistryFixture->resetConsent();
+    }
+
+    /**
      * @Given /^an EngineBlock instance on "([^"]*)"$/
      */
     public function anEngineBlockInstanceOn($domain)
@@ -282,6 +290,20 @@ class EngineBlockContext extends AbstractSubContext
         if (strstr($mink->getSession()->getPage()->getHtml(), 'accept_terms_button')) {
             $mink->pressButton('accept_terms_button');
         }
+    }
+
+    /**
+     * @Given /^I submit the consent form without giving consent$/
+     */
+    public function iSubmitTheConsentFormWithoutGivingConsent()
+    {
+        $page = $this->getMinkContext()->getSession()->getPage();
+        $consent = $page->find('css', 'input[name="consent"]');
+        if ($consent === null) {
+            throw new RuntimeException('The page has no consent form.');
+        }
+        $consent->setValue('no');
+        $page->pressButton('accept_terms_button');
     }
 
     /**
@@ -876,6 +898,23 @@ class EngineBlockContext extends AbstractSubContext
         $url = $this->engineBlockDomain . $path;
 
         $this->getMinkContext()->getSession()->getDriver()->getClient()->request('POST', $url, $postdata);
+    }
+
+    /**
+     * @When /^I post a SAML LogoutRequest as SAMLRequest to Engineblock URL "([^"]*)"$/
+     */
+    public function iPostALogoutRequestToEngineBlockUrl($path)
+    {
+        $logoutRequest = '<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"'
+            . ' xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_logout-1" Version="2.0"'
+            . ' IssueInstant="2026-01-01T00:00:00Z"><saml:Issuer>https://sp.example.org</saml:Issuer>'
+            . '<saml:NameID>user</saml:NameID></samlp:LogoutRequest>';
+
+        $this->getMinkContext()->getSession()->getDriver()->getClient()->request(
+            'POST',
+            $this->engineBlockDomain . $path,
+            ['SAMLRequest' => base64_encode($logoutRequest)]
+        );
     }
 
     /**

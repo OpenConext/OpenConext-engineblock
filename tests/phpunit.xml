@@ -28,6 +28,10 @@
         </testsuite>
         <testsuite name="functional">
             <directory suffix="Test.php">functional</directory>
+            <exclude>functional/OpenConext/EngineBlockBundle/Ci</exclude>
+        </testsuite>
+        <testsuite name="functional-ci">
+            <directory suffix="Test.php">functional/OpenConext/EngineBlockBundle/Ci</directory>
         </testsuite>
     </testsuites>
 

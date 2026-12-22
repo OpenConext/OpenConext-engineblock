@@ -19,21 +19,120 @@
 namespace OpenConext\EngineBlockFunctionalTestingBundle\Features\Context;
 
 use Behat\Behat\Context\Context;
+use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Gherkin\Node\TableNode;
+use DOMDocument;
+use OpenConext\EngineBlockFunctionalTestingBundle\Features\Support\LogRecordReader;
 use RuntimeException;
 
 class LoggingContext implements Context
 {
+    private ?MinkContext $minkContext = null;
+
+    private readonly LogRecordReader $logRecords;
+
+    /** @var array<string, string> */
+    private array $inResponseTo = [];
+
+    /** @var array<string, string> */
+    private array $wayfRequestIds = [];
+
     public function __construct(private readonly string $logFile)
     {
+        $this->logRecords = new LogRecordReader($logFile);
     }
 
     /**
      * @BeforeScenario
      */
-    public function resetLogHandler(): void
+    public function resetLogHandler(BeforeScenarioScope $scope): void
     {
         file_put_contents($this->logFile, '');
+        $this->inResponseTo = [];
+        $this->wayfRequestIds = [];
+        $this->minkContext = $scope->getEnvironment()->getContext(MinkContext::class);
+    }
+
+    /**
+     * @Then I remember the AuthnRequest ID on the WAYF as :name
+     */
+    public function iRememberTheAuthnRequestIdOnTheWayfAs(string $name): void
+    {
+        $field = $this->minkContext->getSession()->getPage()->find('css', 'input[name="ID"]');
+
+        if ($field === null || !$field->getValue()) {
+            throw new RuntimeException('The current page has no AuthnRequest ID field, is the WAYF shown?');
+        }
+
+        $this->wayfRequestIds[$name] = $field->getValue();
+    }
+
+    /**
+     * @Then the response remembered as :name should answer the AuthnRequest remembered on the WAYF as the same name
+     */
+    public function theResponseShouldAnswerTheAuthnRequestRememberedOnTheWayf(string $name): void
+    {
+        $expected = $this->wayfRequestIds[$name] ?? null;
+        $actual = $this->inResponseTo[$name] ?? null;
+
+        if ($expected === null || $actual !== $expected) {
+            throw new RuntimeException(sprintf(
+                'Expected the response of "%s" to answer AuthnRequest "%s", but it answers "%s".',
+                $name,
+                (string) $expected,
+                (string) $actual,
+            ));
+        }
+    }
+
+    /**
+     * @Then I remember the InResponseTo of the SAML response as :name
+     */
+    public function iRememberTheInResponseToOfTheSamlResponseAs(string $name): void
+    {
+        $document = new DOMDocument();
+        $document->loadXML($this->minkContext->getResponseXml());
+        $value = $document->documentElement?->getAttribute('InResponseTo');
+
+        if (!$value) {
+            throw new RuntimeException('The SAML response on the current page has no InResponseTo.');
+        }
+
+        $this->inResponseTo[$name] = $value;
+    }
+
+    /**
+     * @Then the remembered InResponseTo values :first and :second should be different IDs of received AuthnRequests
+     */
+    public function theRememberedInResponseToValuesShouldBeDifferentRequestIds(string $first, string $second): void
+    {
+        $ids = [$this->inResponseTo[$first] ?? null, $this->inResponseTo[$second] ?? null];
+
+        if (in_array(null, $ids, true) || $ids[0] === $ids[1]) {
+            throw new RuntimeException(sprintf(
+                'Expected two different remembered InResponseTo values, got: %s.',
+                implode(', ', array_map('strval', $ids)),
+            ));
+        }
+
+        $requests = [];
+        foreach ($this->readRecords() as $record) {
+            if (isset($record['context']['saml_request'])) {
+                $requests[] = $record['context']['saml_request'];
+            }
+        }
+
+        foreach ($ids as $id) {
+            $received = array_filter($requests, static fn(string $xml) => str_contains($xml, 'ID="' . $id . '"'));
+
+            if (count($received) !== 1) {
+                throw new RuntimeException(sprintf(
+                    'Expected exactly one received AuthnRequest with ID "%s", found %d.',
+                    $id,
+                    count($received),
+                ));
+            }
+        }
     }
 
     /**
@@ -133,70 +232,10 @@ class LoggingContext implements Context
     }
 
     /**
-     * @Then the login grant log should contain response attribute :label with value :value
-     */
-    public function theLoginGrantLogShouldContainResponseAttribute(string $label, string $value): void
-    {
-        $records = $this->readRecords();
-
-        $loginGranted = array_filter(
-            $records,
-            static fn(array $r) => ($r['message'] ?? '') === 'login granted',
-        );
-
-        if (empty($loginGranted)) {
-            throw new RuntimeException('No "login granted" log record found.');
-        }
-
-        $record = reset($loginGranted);
-        $responseAttributes = $record['context']['response_attributes'] ?? [];
-
-        if (!array_key_exists($label, $responseAttributes)) {
-            throw new RuntimeException(sprintf(
-                'Login grant log has no response_attribute "%s". Available: %s',
-                $label,
-                implode(', ', array_keys($responseAttributes)),
-            ));
-        }
-
-        if ($responseAttributes[$label] !== $value) {
-            throw new RuntimeException(sprintf(
-                'Login grant log response_attribute "%s" expected "%s" but got "%s".',
-                $label,
-                $value,
-                $responseAttributes[$label],
-            ));
-        }
-    }
-
-    /**
-     *
      * @return array<int, array<string, mixed>>
      */
     private function readRecords(): array
     {
-        $lines = file($this->logFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-
-        if ($lines === false) {
-            return [];
-        }
-
-        $records = [];
-
-        foreach ($lines as $index => $line) {
-            $record = json_decode($line, true);
-
-            if (!is_array($record)) {
-                throw new RuntimeException(sprintf('Log record #%d could not be decoded as JSON.', $index));
-            }
-
-            if (($record['channel'] ?? '') === 'event') {
-                continue;
-            }
-
-            $records[] = $record;
-        }
-
-        return $records;
+        return $this->logRecords->records();
     }
 }

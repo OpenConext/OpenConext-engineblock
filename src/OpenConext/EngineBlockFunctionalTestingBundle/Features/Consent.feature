@@ -52,6 +52,8 @@ Feature:
     And I pass through the IdP
     And I pass through EngineBlock
     Then the url should match "functional-testing/Dummy-SP/acs"
+    And there should be 1 login granted log record
+    And the login grant log should be for SP "Dummy-SP" and IdP "Dummy-IdP"
 
   Scenario: The user is asked for informational consent
     Given I log in at "Dummy-SP"

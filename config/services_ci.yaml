@@ -73,6 +73,31 @@ services:
             $logFile: '/tmp/eb-fixtures/log-records.ndjson'
         tags: ['fob.context']
 
+    OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\LoginGrantedLogContext:
+        arguments:
+            $logFile: '/tmp/eb-fixtures/log-records.ndjson'
+            $mockSpRegistry: '@engineblock.mock_entities.sp_registry'
+            $mockIdpRegistry: '@engineblock.mock_entities.idp_registry'
+        tags: ['fob.context']
+
+    OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\PersistentNameIdContext:
+        arguments:
+            $serviceRegistryFixture: '@engineblock.functional_testing.fixture.service_registry'
+        tags: ['fob.context']
+
+    OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\AssertionConsumerServiceContext:
+        arguments:
+            $serviceRegistryFixture: '@engineblock.functional_testing.fixture.service_registry'
+            $mockSpRegistry: '@engineblock.mock_entities.sp_registry'
+            $mockIdpRegistry: '@engineblock.mock_entities.idp_registry'
+        tags: ['fob.context']
+
+    OpenConext\EngineBlockFunctionalTestingBundle\Features\Context\SamlResponseContext:
+        arguments:
+            $mockSpRegistry: '@engineblock.mock_entities.sp_registry'
+            $mockIdpRegistry: '@engineblock.mock_entities.idp_registry'
+        tags: ['fob.context']
+
     OpenConext\EngineBlockFunctionalTestingBundle\Fixtures\SbsClientStateManager:
         arguments:
             - "@engineblock.functional_testing.data_store.sbs_client_state_mananger"

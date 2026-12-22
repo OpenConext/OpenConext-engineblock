@@ -79,6 +79,33 @@ class EngineBlock_Test_Corto_Filter_Command_ValidateAuthnContextClassRefTest ext
         $verifier->execute();
     }
 
+    public function testDeclarationWithoutClassRefIsCheckedAsAnEmptyString()
+    {
+        $this->useDeclarationWithoutClassRef();
+
+        $verifier = new EngineBlock_Corto_Filter_Command_ValidateAuthnContextClassRef($this->logger, '/^$/');
+        $verifier->setResponse($this->response);
+        $verifier->setIdentityProvider(new IdentityProvider('OpenConext'));
+
+        $this->expectException(EngineBlock_Corto_Exception_AuthnContextClassRefBlacklisted::class);
+        $this->expectExceptionMessage('Assertion from IdP contains a blacklisted AuthnContextClassRef ""');
+        $verifier->execute();
+    }
+
+    public function testDeclarationWithoutClassRefPassesWhenThePatternDoesNotMatchAnEmptyString()
+    {
+        $this->useDeclarationWithoutClassRef();
+
+        $verifier = new EngineBlock_Corto_Filter_Command_ValidateAuthnContextClassRef($this->logger, '/Password/');
+        $verifier->setResponse($this->response);
+        $verifier->setIdentityProvider(new IdentityProvider('OpenConext'));
+
+        $verifier->execute();
+
+        $this->assertNull($this->response->getAssertion()->getAuthnContextClassRef());
+        $this->assertSame('urn:example:authn-context', $this->response->getAssertion()->getAuthnContextDeclRef());
+    }
+
     public function testMatchedBlacklistedRegexpThrowsException()
     {
         $this->expectException(EngineBlock_Corto_Exception_AuthnContextClassRefBlacklisted::class);
@@ -101,5 +128,12 @@ class EngineBlock_Test_Corto_Filter_Command_ValidateAuthnContextClassRefTest ext
         $verifier->setIdentityProvider(new IdentityProvider('OpenConext'));
 
         $verifier->execute();
+    }
+
+    private function useDeclarationWithoutClassRef(): void
+    {
+        $assertion = $this->response->getAssertion();
+        $assertion->setAuthnContextClassRef(null);
+        $assertion->setAuthnContextDeclRef('urn:example:authn-context');
     }
 }

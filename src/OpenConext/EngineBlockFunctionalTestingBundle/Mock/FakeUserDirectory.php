@@ -52,6 +52,20 @@ class FakeUserDirectory extends UserDirectoryAdapter
      */
     private static $fileName = 'user_directory.json';
 
+    private static string $stableUuidsMarker = 'user_directory_stable_uuids';
+
+    public static function keepUuidsStable(bool $stable): void
+    {
+        $filesystem = new Filesystem();
+        $marker = self::$directory . self::$stableUuidsMarker;
+        if ($stable) {
+            $filesystem->mkdir(self::$directory);
+            $filesystem->touch($marker);
+            return;
+        }
+        $filesystem->remove($marker);
+    }
+
     /**
      * overriding constructor so we can instantiate without arguments and load a possible cached
      * userdirectory
@@ -104,6 +118,11 @@ class FakeUserDirectory extends UserDirectoryAdapter
             new Uid($uid),
             new SchacHomeOrganization($schacHomeOrganization)
         );
+
+        $knownUser = $this->findUserBy($collabPersonId->getCollabPersonId());
+        if ($knownUser !== null && $this->filesystem->exists(self::$directory . self::$stableUuidsMarker)) {
+            return $knownUser;
+        }
 
         $user = new User($collabPersonId, $collabPersonUuid);
         $this->users[$collabPersonId->getCollabPersonId()] = $user;

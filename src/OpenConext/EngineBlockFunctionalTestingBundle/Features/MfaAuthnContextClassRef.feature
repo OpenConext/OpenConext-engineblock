@@ -115,3 +115,12 @@ Feature:
     And I give my consent
     And I pass through EngineBlock
     Then the url should match "/functional-testing/SSO-SP/acs"
+
+  Scenario: A login should succeed if the IdP response has no AuthnContextClassRef
+    Given the IdP "SSO-IdP" sends no AuthnContextClassRef
+    When I log in at "SSO-SP"
+    And I pass through EngineBlock
+    And I pass through the IdP
+    And I give my consent
+    And I pass through EngineBlock
+    Then the url should match "/functional-testing/SSO-SP/acs"

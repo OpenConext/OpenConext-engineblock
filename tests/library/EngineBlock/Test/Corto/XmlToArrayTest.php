@@ -57,6 +57,28 @@ SAML_WRAP
         $this->assertEquals($expected, $hash, "Namespaced attributes (like xsi:type) are properly decoded.");
     }
 
+    public function testNumericValuesFromAttributeManipulationsAreSerializedAsText()
+    {
+        $xml = EngineBlock_Corto_XmlToArray::array2xml(['_index' => 1, '__v' => 42], 'AttributeValue');
+
+        $this->assertXmlStringEqualsXmlString('<AttributeValue index="1">42</AttributeValue>', $xml);
+    }
+
+    public function testRepeatedChildrenAndSingularElementsAreScopedToEachDocument()
+    {
+        $xml = '<root xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">'
+            . '<saml:Issuer> sp </saml:Issuer><item id="1"/><item id="2"/></root>';
+        $expected = [
+            '__t' => 'root',
+            'saml:Issuer' => ['__v' => 'sp'],
+            'item' => [['_id' => '1'], ['_id' => '2']],
+        ];
+
+        $this->assertSame($expected, EngineBlock_Corto_XmlToArray::xml2array($xml));
+        $this->assertSame(['__t' => 'empty'], EngineBlock_Corto_XmlToArray::xml2array('<empty/>'));
+        $this->assertSame($expected, EngineBlock_Corto_XmlToArray::xml2array($xml));
+    }
+
     public function testRegisterNamespaces()
     {
         // <saml:AttributeStatement><saml:Attribute Name="urn:mace:dir:attribute-def:uid" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:uri"><saml:AttributeValue xsi:type="xs:string">avykq</saml:AttributeValue></saml:Attribute>

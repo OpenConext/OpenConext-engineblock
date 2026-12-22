@@ -394,6 +394,16 @@ class MockIdpContext extends AbstractSubContext
         $this->mockIdpRegistry->save();
     }
 
+    /**
+     * @Given /^the IdP "([^"]*)" sends no AuthnContextClassRef$/
+     */
+    public function theIdPSendsNoAuthnContextClassRef(string $idpName): void
+    {
+        $this->mockIdpRegistry->get($idpName)->setAuthnContextClassRef(null);
+
+        $this->mockIdpRegistry->save();
+    }
+
 
     /**
      * @Given /^the IdP "([^"]*)" requires informational consent for SP "([^"]*)"$/

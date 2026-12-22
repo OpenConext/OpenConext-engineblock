@@ -58,12 +58,34 @@ class MinkContext extends BaseMinkContext
     }
 
     /**
+     * @Then /^the response should not contain \'([^\']*)\'$/
+     */
+    public function theResponseShouldNotContain($string)
+    {
+        $this->assertSession()->responseNotContains($string);
+    }
+
+    public function getResponseXml(): string
+    {
+        $content = $this->getSession()->getPage()->getContent();
+
+        if (trim($content) !== '') {
+            return $content;
+        }
+
+        return (string) $this->getSession()->evaluateScript(
+            'var source = document.getElementById("webkit-xml-viewer-source-xml");'
+            . ' return source ? source.innerHTML : new XMLSerializer().serializeToString(document);'
+        );
+    }
+
+    /**
      * @Then /^the response should match xpath \'([^\']*)\'$/
      */
     public function theResponseShouldMatchXpath($xpath)
     {
         $document = new DOMDocument();
-        $document->loadXML($this->getSession()->getPage()->getContent());
+        $document->loadXML($this->getResponseXml());
 
         $xpathObj = new DOMXPath($document);
         $xpathObj->registerNamespace('ds', XMLSecurityDSig::XMLDSIGNS);
