@@ -194,6 +194,14 @@ class PushMetadataAssemblerTest extends TestCase
                 $roles[0]->getCoins()->{$parameter}(),
                 "Invalid coin conversion for {$roleType}:{$coinName}($type) expected '{$assertion[1]}' but encountered '{$roles[0]->getCoins()->{$parameter}()}'"
             );
+
+            // TODO: Remove this assertion after sso_provider_roles_eb5 has been phased out
+            $rolesEb5 = $this->assembler->assembleEb5($input);
+            $this->assertEquals(
+                json_decode($roles[0]->getCoins()->toJson(), true),
+                json_decode($rolesEb5[0]->getCoins()->toJson(), true),
+                "Coins written to sso_provider_roles_eb5 differ from sso_provider_roles_eb6 for {$roleType}:{$coinName}($type)"
+            );
         }
     }
 
@@ -721,6 +729,35 @@ class PushMetadataAssemblerTest extends TestCase
         $this->assertCount(1, $sp3->allowedIdpEntityIds);
         $this->assertContains('http://idp2.example.com', $sp3->allowedIdpEntityIds);
         $this->assertNotContains('http://idp3.example.com', $sp3->allowedIdpEntityIds);
+    }
+
+    public static function connectionFixtures(): array
+    {
+        return [
+            ['metadata_sp_with_allowed_connections.json'],
+            ['metadata_sp_allow_all.json'],
+            ['metadata_sp_empty_whitelist.json'],
+            ['metadata_idp_bidirectional.json'],
+            ['metadata_connection_whitelisting.json'],
+            ['metadata_no_connection_config.json'],
+        ];
+    }
+
+    #[DataProvider('connectionFixtures')]
+    public function test_eb5_roles_get_the_same_allowed_connections_as_eb6(string $fixture)
+    {
+        $roles = $this->assembler->assemble($this->readFixture($fixture));
+        $rolesEb5 = $this->assembler->assembleEb5($this->readFixture($fixture));
+
+        $this->assertCount(count($roles), $rolesEb5);
+        foreach ($roles as $index => $role) {
+            if (!$role instanceof ServiceProvider) {
+                continue;
+            }
+            $this->assertSame($role->entityId, $rolesEb5[$index]->entityId);
+            $this->assertSame($role->allowAll, $rolesEb5[$index]->allowAll);
+            $this->assertSame($role->allowedIdpEntityIds, $rolesEb5[$index]->allowedIdpEntityIds);
+        }
     }
 
     public function test_default_no_configuration_results_in_no_explicit_connections()
