@@ -9600,21 +9600,21 @@
         },
         {
             "name": "phake/phake",
-            "version": "v4.7.0",
+            "version": "v4.7.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phake/phake.git",
-                "reference": "338f933754882b0f0a2d564858522a18f3117dbc"
+                "reference": "7ff6637244fb951d1d88bec15ca2ca00a830c21d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phake/phake/zipball/338f933754882b0f0a2d564858522a18f3117dbc",
-                "reference": "338f933754882b0f0a2d564858522a18f3117dbc",
+                "url": "https://api.github.com/repos/phake/phake/zipball/7ff6637244fb951d1d88bec15ca2ca00a830c21d",
+                "reference": "7ff6637244fb951d1d88bec15ca2ca00a830c21d",
                 "shasum": ""
             },
             "require": {
                 "doctrine/instantiator": "^1.4",
-                "php": "^7.1|^8.0",
+                "php": "^7.2|^8.0",
                 "sebastian/comparator": "^1.1|^2.0|^3.0|^4.0|^5.0|^6.0|^7.0|^8.0"
             },
             "require-dev": {
@@ -9665,9 +9665,9 @@
             "support": {
                 "docs": "https://phake.github.io/doc/",
                 "issues": "https://github.com/phake/phake/issues",
-                "source": "https://github.com/phake/phake/tree/v4.7.0"
+                "source": "https://github.com/phake/phake/tree/v4.7.3"
             },
-            "time": "2026-02-10T15:03:16+00:00"
+            "time": "2026-12-09T15:52:21+00:00"
         },
         {
             "name": "phar-io/manifest",
