@@ -39,7 +39,7 @@
     "autoprefixer": "^10.7",
     "babel-loader": "^9.0",
     "core-js": "^3.51",
-    "cssnano": "^7.1.1",
+    "cssnano": "^10.1.1",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "postcss": "^8.5.34",
