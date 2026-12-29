@@ -117,6 +117,15 @@ class MockIdpContext extends AbstractSubContext
     }
 
     /**
+     * @Given /^IdP "([^"]*)" is using workflow state "(prodaccepted|testaccepted)"$/
+     */
+    public function idpUsesWorkflowState(string $idpName, string $workflowState): void
+    {
+        $idp = $this->mockIdpRegistry->get($idpName);
+        $this->serviceRegistryFixture->setIdpWorkflowState($idp->entityId(), $workflowState)->save();
+    }
+
+    /**
      * @Given /^IDP "([^"]*)" requires a policy enforcement decision$/
      * @param string $idpName
      */
