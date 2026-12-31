@@ -523,6 +523,13 @@ QUERY;
         return $this;
     }
 
+    public function setIdpWorkflowState(string $entityId, string $workflowState): self
+    {
+        $this->getIdentityProvider($entityId)->workflowState = $workflowState;
+
+        return $this;
+    }
+
     public function setSpStepupRequireLoa($entityId, $requiredLoa)
     {
         $this->setCoin($this->getServiceProvider($entityId), 'stepupRequireLoa', $requiredLoa);
