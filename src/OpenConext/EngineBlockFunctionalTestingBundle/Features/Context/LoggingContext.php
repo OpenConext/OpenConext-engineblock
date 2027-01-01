@@ -90,6 +90,39 @@ class LoggingContext implements Context
     }
 
     /**
+     * @Then the log should contain a record matching :pattern
+     */
+    public function theLogShouldContainARecordMatching(string $pattern): void
+    {
+        if ($this->findRecordsMatching($pattern) === []) {
+            throw new RuntimeException(sprintf('No log record matched pattern "%s".', $pattern));
+        }
+    }
+
+    /**
+     * @Then the log should not contain a record matching :pattern
+     */
+    public function theLogShouldNotContainARecordMatching(string $pattern): void
+    {
+        $matched = $this->findRecordsMatching($pattern);
+        if ($matched !== []) {
+            throw new RuntimeException(sprintf(
+                'Expected no log record to match pattern "%s", but found: %s',
+                $pattern,
+                reset($matched)['message'] ?? ''
+            ));
+        }
+    }
+
+    private function findRecordsMatching(string $pattern): array
+    {
+        return array_values(array_filter(
+            $this->readRecords(),
+            static fn(array $record) => preg_match($pattern, $record['message'] ?? '') === 1,
+        ));
+    }
+
+    /**
      * @Then the log should contain multiple distinct request_ids
      */
     public function theLogShouldContainMultipleDistinctRequestIds(): void

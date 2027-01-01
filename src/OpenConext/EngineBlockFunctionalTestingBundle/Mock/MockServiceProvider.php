@@ -102,6 +102,21 @@ class MockServiceProvider extends AbstractMockEntityRole
         return $role->getAuthnRequestsSigned();
     }
 
+    public function setDestinationOverride(string $destination): void
+    {
+        $this->descriptor->setExtensions(
+            array_merge(
+                $this->descriptor->getExtensions(),
+                ['DestinationOverride' => $destination]
+            )
+        );
+    }
+
+    public function getDestinationOverride(): ?string
+    {
+        return $this->descriptor->getExtensions()['DestinationOverride'] ?? null;
+    }
+
     public function useHttpPost()
     {
         $this->descriptor->setExtensions(
