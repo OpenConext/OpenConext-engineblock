@@ -8,7 +8,7 @@ There are 4 different test opportunities in EngineBlock to use while developing 
 
 Most tests reside in the `./tests` folder in the document root except for the behat tests, they can be found in the Symfony source folder in: `./src/OpenConext/EngineBlockFunctionTestingBundle`
 
-For more info about JS testing, see [the JS testing documentation](js_tesing.md)
+For more info about JS testing, see [the JS testing documentation](js_testing.md)
 
 # Running tests
 Tests can be run:
