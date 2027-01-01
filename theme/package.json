@@ -52,7 +52,7 @@
     "stylelint": "^17.4.0",
     "stylelint-config-recommended": "^18.0.0",
     "terser-webpack-plugin": "^5.4.0",
-    "webpack": "^5.113",
+    "webpack": "^5.114",
     "webpack-cli": "^5.0"
   },
   "dependencies": {
