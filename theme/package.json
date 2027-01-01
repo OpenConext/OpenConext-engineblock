@@ -47,7 +47,7 @@
     "postcss-sass": "^0.5",
     "postcss-scss": "^4.0",
     "rimraf": "^6.1.5",
-    "sass": "^1.109",
+    "sass": "^2.1",
     "socket.io": "^4.8.1",
     "stylelint": "^17.4.0",
     "stylelint-config-recommended": "^18.0.0",
